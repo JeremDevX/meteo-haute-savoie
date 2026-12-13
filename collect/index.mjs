@@ -49,13 +49,13 @@ async function load(page, place, dates, previous) {
     throw new Error('Édition Météo-France hors délai');
   }
   completeDays(days, source, previous, checkedAt);
-  if (days.some(day => day.min == null || day.max == null || !day.sky) ||
-      !days[1].morning?.sky || !days[1].afternoon?.sky) throw new Error('Prévision incomplète');
+  if (!days.some(day => day.min != null || day.max != null || day.sky)) throw new Error('Prévision vide');
   console.log(place.name, days[0].min, days[0].max, days[1].sky, source?.update_time || 'DOM seul');
   return { name: place.name, checkedAt, issuedAt: source?.update_time, days };
 }
 
 async function visit(browser, place, dates, previous) {
+  let partial;
   for (let attempt = 0; attempt < 2; attempt++) {
     if (attempt) await wait(1200 + Math.random() * 800);
     const page = await browser.newPage({
@@ -70,14 +70,19 @@ async function visit(browser, place, dates, previous) {
       return keep ? route.continue() : route.abort();
     });
     try {
-      return await load(page, place, dates, previous);
+      const row = await load(page, place, dates, previous);
+      const days = row.days.slice(0, 2);
+      if (days.every(day => day.min != null && day.max != null && day.sky)
+          && days[1].morning?.sky && days[1].afternoon?.sky) return row;
+      partial = row;
+      console.warn(place.name, 'Prévision partielle');
     } catch (error) {
       console.warn(place.name, error.message.split('\n')[0]);
     } finally {
       await page.close();
     }
   }
-  return { name: place.name, days: [] };
+  return partial ?? { name: place.name, days: [] };
 }
 
 const dates = datesFrom(Date.now());

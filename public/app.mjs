@@ -35,7 +35,7 @@ function showWarnings(map) {
     const detail = add(box, 'div', '', 'phenomenon');
     add(detail, 'strong', (active ? 'En cours' : 'À venir') + ' · ' + alert.name
       + ' · ' + colors[alert.level].toLowerCase());
-    add(detail, 'span', ' ' + range);
+    add(detail, 'span', range);
     for (const line of alert.advice) advice.add(line);
     if (alert.bulletin.length) {
       const block = add(box, 'details', '');
@@ -103,7 +103,7 @@ function status(message) {
     : 'Prévisions indisponibles';
   $('#stamp').textContent = 'Bulletin du ' + fullDate(dates[0]) + '. Dernière vérification des prévisions'
     + (date ? ' le ' + stamp(date) + '.' : ' indisponible.');
-  $('#copy').disabled = count === 0;
+  return count;
 }
 
 async function refresh() {
@@ -133,8 +133,9 @@ async function refresh() {
   rows = tableRows(data, dates);
   $('table').classList.remove('loading');
   selectView();
-  status(message);
+  const count = status(message);
   const boundary = await vigilance;
+  $('#copy').disabled = count === 0;
   $('#refresh').disabled = false;
   loading = false;
   const now = new Date();
@@ -149,11 +150,14 @@ async function copy() {
   const tomorrow = snow ? today : 'Min / Max, tendance';
   const lines = [...document.querySelectorAll('tbody tr')].map(tr =>
     [...tr.cells].map(td => td.innerText.trim().replace(/\s*\n\s*/g, ' ')).join(' | '));
+  const warnings = [...$('#warnings').children].map(el => el.classList.contains('phenomenon')
+    ? [...el.children].map(child => child.innerText).join(' · ') : el.innerText);
+  if (!warnings.length) warnings.push($('#warnings').innerText);
   const text = [
     'Haute-Savoie · ' + fullDate(dates[0]) + ' · ' + header,
     'Source : Météo-France · Relevé du ' + stamp(data.checkedAt), $('#notice').textContent,
     'Aujourd’hui · ' + today + ' | Demain · ' + tomorrow, ...lines, '',
-    'Vigilance Météo-France', $('#warnings').innerText,
+    'Vigilance Météo-France', ...warnings,
     'https://vigilance.meteofrance.fr/fr/haute-savoie',
   ].join('\n');
   try {
