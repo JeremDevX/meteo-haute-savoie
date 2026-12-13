@@ -1,0 +1,195 @@
+:root {
+  color-scheme: dark;
+  --page: #090f19;
+  --surface: #111b29;
+  --edge: #273446;
+  --muted: #a4b4c9;
+  --accent: #85ceff;
+  --white: #f5f8ff;
+  font: 15px/1.45 "Segoe UI", system-ui, sans-serif;
+  color: var(--white);
+  background: var(--page);
+  font-variant-numeric: tabular-nums;
+}
+* { box-sizing: border-box }
+body, h1, h2, p { margin: 0 }
+a { text-decoration: none; color: var(--accent) }
+a:hover { color: white; text-decoration: underline; text-underline-offset: 3px }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px }
+.wrap { width: min(1280px, 92%); margin-inline: auto }
+.bar, nav, .brand, nav a, button, .date, .intro, .meta, .section-title, h2, .alert-status, #maps,
+.sky, .temp, .wind, .resources { display: flex; align-items: center }
+.bar, .intro, .section-title { justify-content: space-between }
+.icon { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round }
+header { background: #0c1421; border-bottom: 1px solid #ffffff14 }
+.bar { height: 68px }
+.brand { color: white; font-size: 23px; letter-spacing: -1px; font-weight: 720 }
+.brand:hover, nav a:hover { text-decoration: none }
+.brand img { margin-right: 10px }
+.brand span { color: var(--accent); margin-left: 4px }
+nav { gap: clamp(22px, 3.2vw, 55px); height: 100% }
+nav a { position: relative; font-weight: 550; font-size: 14px; color: #b7c3d6; height: 100% }
+nav a[aria-current] { color: var(--accent) }
+nav a[aria-current]::after {
+  content: ""; height: 3px; border-radius: 2px; position: absolute;
+  bottom: -1px; left: 0; right: 0; background: currentColor;
+}
+#signal { width: 7px; height: 7px; background: var(--level, #677488); border-radius: 50%; margin-left: 8px }
+button {
+  font: inherit; gap: 9px; font-size: 14px; font-weight: 550; color: var(--white); line-height: 1;
+  cursor: pointer; border: 1px solid #3a495e; border-radius: 10px; padding: 11px 16px;
+  background: #192536; transition: background .16s, border-color .16s;
+}
+button:hover { background: #243955; border-color: #7492b3 }
+button:disabled { cursor: progress; opacity: .7 }
+#refresh .icon { color: var(--accent) }
+#refresh:disabled .icon { animation: turn 1s linear infinite }
+@keyframes turn { to { transform: rotate(360deg) } }
+.hero {
+  background: linear-gradient(0deg, var(--page) 1%, transparent 36%),
+    linear-gradient(90deg, #090f19f5, #090f19ae 28%, transparent 66%),
+    url(alpes.webp) 50% 50% / cover;
+}
+.intro { min-height: 222px; padding: 30px 0 59px; gap: 16px }
+.date { color: #a1d9ff; gap: 10px; font-size: 13px; font-weight: 650; letter-spacing: 1.4px; text-transform: uppercase }
+h1 { margin: 7px 0 11px; font-size: clamp(40px, 4vw, 58px); letter-spacing: -.047em; line-height: 1.13; font-weight: 680 }
+.meta { gap: 15px; font-size: 14px; color: #d3deef; font-weight: 450; flex-wrap: wrap }
+.meta::before { content: ""; background: #aebccd80; width: 1px; height: 14px; order: 1 }
+#checked { order: 2; display: inline-flex; gap: 9px; align-items: center }
+#checked::before { content: ""; width: 7px; height: 7px; border-radius: 100%; background: #5fe0b0; box-shadow: 0 0 0 4px #5fe0b019 }
+body:has(#notice:not([hidden])) #checked::before { background: #ffba68; box-shadow: none }
+#copy { align-self: flex-end; background: #0a1626bc; border-color: #daedff52; backdrop-filter: blur(10px) }
+#copy:hover { background: #1d314b }
+.content { margin-top: -30px }
+.panel { background: var(--surface); border-radius: 16px; border: 1px solid var(--edge); overflow: hidden }
+.forecasts { box-shadow: 0 12px 32px #0001 }
+table { border-collapse: collapse; width: 100%; table-layout: fixed; font-size: 14px }
+th, td { padding: 0 12px; text-align: left; vertical-align: middle; overflow-wrap: anywhere }
+thead { background: #172335 }
+thead th { color: #bcc9db; font-size: 13px; height: 37px; font-weight: 550 }
+thead tr:first-child th { height: 44px; background: #1b293d; font-weight: 630; font-size: 15px; color: var(--white) }
+thead tr:first-child th:first-child { background: #172335 }
+thead .icon { color: var(--accent); vertical-align: -4px; margin-right: 9px }
+thead .group { text-align: center; border-left: 1px solid #34445a }
+thead .group span { font-weight: 450; font-size: 13px; color: #b9c9de; margin-left: 9px }
+thead .group span::before { content: "·"; margin-right: 9px }
+thead tr + tr, tbody tr { border-top: 1px solid var(--edge) }
+thead tr + tr { border-color: #2c3b50 }
+thead tr + tr span { color: #9cacc1; margin-left: 2px }
+thead tr:first-child th:first-child, tbody th { width: 19%; padding-left: 23px }
+table:not(.limits) .group:last-child { width: 28% }
+table:not(.limits) thead tr + tr :is(:first-child,:nth-child(5)) { text-align: center }
+.first, .next, thead tr + tr th:first-child, table:not(.limits) thead tr + tr th:nth-child(5),
+.limits thead tr + tr th:nth-child(3) { border-left: 1px solid #2c394c }
+tbody tr { height: 48px; transition: background .14s }
+tbody tr:nth-child(even) { background: #ffffff02 }
+tbody tr:hover, tbody tr:focus-within { background: #1a2a3e }
+tbody th a { display: inline-block; font-weight: 600; color: var(--white) }
+tbody th a:hover { color: var(--accent) }
+.altitude { display: inline-block; margin-left: 5px; font-size: 12px; font-weight: 450; color: var(--muted) }
+td { color: #e4ecf7; padding-block: 6px }
+.temp { justify-content: center; font-size: 16px; gap: 10px; white-space: nowrap }
+.temp b { font-weight: 650; color: #7ac5ff; min-width: 2.2em; text-align: right }
+.temp b:last-child { color: #ffad7c; text-align: left }
+.temp span { color: #5d708a; font-size: 14px }
+.sky { gap: 10px; line-height: 1.22 }
+.weather { width: 30px; height: 30px; flex-shrink: 0 }
+.wind { gap: 7px; flex-wrap: wrap; line-height: 1.3; font-weight: 570 }
+.wind em, .wind span span { color: #b9c7d9; font-weight: 450; font-style: normal; font-size: 13px }
+.wind > span { white-space: nowrap }
+.wind svg { color: #8bc6f8; width: 16px; height: 16px }
+.wind-cell small, .saved { color: #b8c5d6; display: block; font-size: 11px; margin-top: 2px }
+.missing { color: var(--muted); font-size: 13px }
+.first > .missing, .next > .missing { display: block; text-align: center }
+.limits td, .limits thead tr + tr th { text-align: center }
+.limits b { font-size: 16px; color: #a7dbff }
+.loading td > .missing { display: block; border-radius: 4px; background: #233046; color: transparent; width: 70%; margin: auto }
+.notice, #snow { margin-bottom: 16px; background: #132033; padding: 18px 22px; border-radius: 14px; border: 1px solid var(--edge) }
+.notice { border-color: #97733b; color: #ffe4ae; background: #2a231b }
+.note { font-size: 13px; color: var(--muted); margin: 9px 0 }
+h2 { font-size: 19px; font-weight: 620; gap: 10px; letter-spacing: -.02em }
+h2 .icon { color: var(--accent); width: 22px; height: 22px }
+section { font-size: 14px }
+section p { margin: 9px 0; color: #bccbde }
+.alert { margin-top: 22px; padding: 22px 24px }
+.section-title, .alert-status, #maps, .resources { gap: 12px; flex-wrap: wrap }
+.alert-status { margin-block: 16px }
+.level-1 { --level: #68e4ae }
+.level-2 { --level: #ffda60 }
+.level-3 { --level: #ff9950 }
+.level-4 { --level: #ff666b }
+.badge { background: color-mix(in srgb, var(--level) 12%, transparent); color: var(--level); padding: 4px 11px; font-size: 13px; border-radius: 6px }
+.phenomenon { margin-bottom: 8px }
+.phenomenon span { display: inline-block; margin-left: 10px; color: #c3d1e4 }
+#warnings small { display: block; margin-top: 12px; font-size: 13px; color: var(--muted) }
+#sources { padding: 28px 4px 48px }
+#sources p { color: var(--muted) }
+summary { cursor: pointer; color: var(--white); margin-block: 16px }
+#links { padding-left: 20px; color: #b0bfd1; column-count: 2; line-height: 2; font-size: 13px }
+#maps { margin-top: 15px }
+#maps a { padding: 7px 12px; border: 1px solid #46627c; border-radius: 8px }
+.resources { gap: 10px 24px }
+[hidden] { display: none !important }
+@media (max-width: 1180px) {
+  .wrap { width: 95% }
+  th, td { padding-inline: 8px }
+  thead tr:first-child th:first-child, tbody th { padding-left: 14px }
+  .sky, .temp { gap: 6px }
+  .wind { gap: 4px }
+  .weather { width: 26px; height: 26px }
+  .altitude { display: block; margin: 0 }
+  .wind em { font-size: 12px }
+}
+@media (max-width: 980px) {
+  .wrap { width: 92% }
+  .bar { flex-wrap: wrap; height: auto; padding-top: 14px; row-gap: 8px }
+  nav { order: 3; width: 100%; height: 46px; justify-content: space-between; gap: 5px }
+  .intro { min-height: 202px }
+  .hero { background-position: 64% center }
+  .forecasts { background: none; border: 0; border-radius: 0; overflow: visible }
+  table, tbody { display: block }
+  thead { clip-path: inset(50%); position: absolute; width: 1px; height: 1px; overflow: hidden }
+  tbody { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(345px,100%),1fr)); gap: 12px }
+  table tbody tr, table tbody tr:nth-child(even) {
+    background: var(--surface); display: grid; grid-template-columns: 1fr 1fr; height: auto; align-items: start;
+    padding: 0 15px 12px; border-radius: 13px; border: 1px solid var(--edge);
+  }
+  tbody th { grid-column: span 2; width: auto; font-size: 17px; padding: 12px 0; border-bottom: 1px solid var(--edge) }
+  .altitude { display: inline; margin-left: 4px; font-size: 13px }
+  td, .limits td { padding: 9px 2px 3px 0; text-align: left }
+  .first, .next { border: 0 }
+  .first::before, .next::before, td::before { content: attr(data-label); color: var(--muted); font-size: 12px; display: block; margin-bottom: 3px }
+  .first::before, .next::before { color: var(--accent) }
+  .first::before { content: "Aujourd’hui" }
+  .next::before { content: "Demain" }
+  .temp, .first > .missing, .next > .missing { justify-content: start; text-align: left }
+  .temp b { text-align: left; min-width: 0 }
+  .wind-cell { grid-column: 2; grid-row: 2 }
+  .next, .trend { margin-top: 6px; border-top: 1px solid var(--edge) }
+  .limits .first::before { content: "Aujourd’hui · matin" }
+  .limits .next::before { content: "Demain · matin" }
+  .limits td { border-top: 0; margin-top: 0 }
+  #links { column-count: 1 }
+}
+@media (max-width: 660px) {
+  .brand { font-size: 20px }
+  .brand img { margin-right: 6px; width: 33px }
+  nav a, button { font-size: 13px }
+  button { padding: 9px 12px; border-radius: 8px }
+  #signal { margin-left: 5px; width: 6px; height: 6px }
+  .hero { background-position: 67% center; background-image: linear-gradient(0deg, var(--page), transparent 48%), linear-gradient(90deg, #090f19f5, #090f19a6 56%, #090f1926), url(alpes.webp) }
+  .intro { display: block; padding: 24px 0 49px; min-height: 0 }
+  .date { font-size: 11px; letter-spacing: 1px }
+  h1 { font-size: 36px }
+  .meta { font-size: 12px; gap: 10px }
+  #copy { margin-top: 16px }
+  .alert, #snow, .notice { padding: 17px }
+  h2 { font-size: 17px }
+  .phenomenon span { display: block; margin: 3px 0 }
+  #maps strong { width: 100% }
+  #maps { gap: 8px; font-size: 13px }
+  #maps a { padding: 7px }
+}
+@media (prefers-reduced-motion: reduce) {
+  #refresh:disabled .icon { animation: none }
+}

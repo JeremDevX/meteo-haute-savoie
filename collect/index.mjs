@@ -1,0 +1,106 @@
+import { readFile, rename, writeFile } from 'node:fs/promises';
+import { setTimeout as wait } from 'node:timers/promises';
+import { chromium } from 'playwright-core';
+import { places, datesFrom } from '../public/places.mjs';
+import { readStation } from './stations.mjs';
+import { readTown } from './towns.mjs';
+import { completeDays } from './forecast.mjs';
+
+async function getPrevious() {
+  try {
+    if (!process.env.GITHUB_ACTIONS) return JSON.parse(await readFile('public/bulletin.json', 'utf8'));
+    const res = await fetch('https://jeremdevx.github.io/meteo-haute-savoie/bulletin.json', {
+      cache: 'no-store', signal: AbortSignal.timeout(6000),
+    });
+    if (res.ok) {
+      const data = await res.text();
+      if (data.length < 500000) return JSON.parse(data);
+    }
+  } catch (error) {
+    if (error.code !== 'ENOENT') console.warn('Créneaux précédents indisponibles.', error.message);
+  }
+  return null;
+}
+
+async function load(page, place, dates, previous) {
+  // Observer les données de la page pour compléter la direction et la limite
+  // pluie-neige. L'authentification du site reste entièrement dans le navigateur.
+  const replies = [];
+  page.on('response', response => {
+    const url = new URL(response.url());
+    if (url.pathname.endsWith('/forecast/gp') && url.searchParams.has('instants') && response.ok()) {
+      replies.push(response.json().catch(() => null));
+    }
+  });
+  const res = await page.goto(place.url, { waitUntil: 'domcontentloaded', timeout: 24000 });
+  if (!res?.ok() || new URL(page.url()).pathname !== new URL(place.url).pathname) {
+    throw new Error('Page inattendue, HTTP ' + res?.status());
+  }
+  const id = await page.evaluate(() => {
+    const settings = window.drupalSettings;
+    return (settings?.mf_atmogramme_v3_default || settings?.mf_atmogramme_v3_montagne)?.poi?.id;
+  });
+  const days = place.altitude ? await readStation(page, place, dates) : await readTown(page, dates);
+  const source = (await Promise.all(replies)).find(item => item?.properties?.insee === id
+    && (!place.altitude || Number(item.properties.altitude) === place.altitude));
+  const checkedAt = new Date().toISOString();
+  const issued = Date.parse(source?.update_time);
+  if (Number.isFinite(issued) && (Date.now() - issued > 12 * 3600000 || issued > Date.now() + 300000)) {
+    throw new Error('Édition Météo-France hors délai');
+  }
+  completeDays(days, source, previous, checkedAt);
+  if (days.some(day => day.min == null || day.max == null || !day.sky) ||
+      !days[1].morning?.sky || !days[1].afternoon?.sky) throw new Error('Prévision incomplète');
+  console.log(place.name, days[0].min, days[0].max, days[1].sky, source?.update_time || 'DOM seul');
+  return { name: place.name, checkedAt, issuedAt: source?.update_time, days };
+}
+
+async function visit(browser, place, dates, previous) {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    if (attempt) await wait(1200 + Math.random() * 800);
+    const page = await browser.newPage({
+      locale: 'fr-FR', timezoneId: 'Europe/Paris', viewport: { width: 1440, height: 980 },
+    });
+    page.setDefaultTimeout(11000);
+    await page.route('**/*', route => {
+      const request = route.request();
+      const host = new URL(request.url()).hostname;
+      const keep = /(^|\.)meteofrance\.(com|fr)$/.test(host)
+        && !['image', 'font', 'media'].includes(request.resourceType());
+      return keep ? route.continue() : route.abort();
+    });
+    try {
+      return await load(page, place, dates, previous);
+    } catch (error) {
+      console.warn(place.name, error.message.split('\n')[0]);
+    } finally {
+      await page.close();
+    }
+  }
+  return { name: place.name, days: [] };
+}
+
+const dates = datesFrom(Date.now());
+const previous = await getPrevious();
+const browser = await chromium.launch({ channel: 'chrome' });
+const rows = [];
+let index = 0;
+async function worker() {
+  while (index < places.length) {
+    const i = index++;
+    const place = places[i];
+    const prior = previous?.rows?.find(row => row.name === place.name);
+    rows[i] = await visit(browser, place, dates, prior);
+  }
+}
+try {
+  await Promise.all([worker(), worker(), worker()]);
+} finally {
+  await browser.close();
+}
+const checkedAt = new Date().toISOString();
+const count = rows.filter(row => row.checkedAt).length;
+if (!count || datesFrom(checkedAt)[0] !== dates[0]) throw new Error('Collecte invalide ou changement de date');
+console.log(count + '/' + places.length + ' lieux vérifiés');
+await writeFile('public/bulletin.tmp', JSON.stringify({ checkedAt, rows }));
+await rename('public/bulletin.tmp', 'public/bulletin.json');

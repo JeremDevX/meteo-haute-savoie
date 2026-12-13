@@ -1,0 +1,12 @@
+{
+  "name": "meteo-haute-savoie",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "collect": "node collect/index.mjs",
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "playwright-core": "1.66.0"
+  }
+}

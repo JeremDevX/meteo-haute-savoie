@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0a111c">
+  <meta name="description" content="Le bulletin de 15 communes et stations de Haute-Savoie pour aujourd’hui et demain. Vent, limite pluie-neige et vigilance Météo-France.">
+  <title>Météo 74 · Haute-Savoie</title>
+  <link rel="icon" href="logo.svg">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.mjs"></script>
+</head>
+<body>
+  <header>
+    <div class="wrap bar">
+      <a class="brand" href="./"><img src="logo.svg" width="40" height="32" alt="">Météo<span>74</span></a>
+      <nav aria-label="Rubriques">
+        <a href="#previsions" aria-current="page">Prévisions</a>
+        <a href="#pluie-neige">Pluie-neige</a>
+        <a href="#vigilance">Vigilance<i id="signal"></i></a>
+        <a href="#sources">Sources</a>
+      </nav>
+      <button id="refresh" type="button">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M20 5v6h-6M4 19v-6h6M5 8a8 8 0 0 1 14.6.9L20 11M4 13l.4 2.1A8 8 0 0 0 19 16"/>
+        </svg>Actualiser
+      </button>
+    </div>
+  </header>
+  <main>
+    <div class="hero">
+      <div class="wrap intro">
+        <div>
+          <div class="date">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18"/>
+            </svg>
+            <time id="today"></time>
+          </div>
+          <h1>Haute-Savoie</h1>
+          <div class="meta">
+            <span>15 communes et stations</span>
+            <span id="checked" role="status">Vérification en cours…</span>
+          </div>
+        </div>
+        <button id="copy" disabled type="button">
+          <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+            <rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 5V4Q15 3 13 3H5Q3 3 3 5v10q0 1 2 1"/>
+          </svg>
+          <span aria-live="polite">Copier le bulletin</span>
+        </button>
+      </div>
+    </div>
+    <div class="wrap content">
+      <noscript>Activez JavaScript pour consulter les prévisions et la vigilance.</noscript>
+      <p class="notice" role="alert" id="notice" hidden></p>
+      <section id="snow" hidden>
+        <h2>Limite pluie-neige</h2>
+        <p>Altitude en mètres publiée par Météo-France. « Non pertinent » reprend la mention de la source pour ce créneau.</p>
+        <div id="maps"></div>
+      </section>
+      <div class="panel forecasts">
+        <table aria-label="Prévisions des 15 communes et stations">
+          <thead></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <p id="archive" class="note" hidden></p>
+      <section class="panel alert" id="vigilance">
+        <div class="section-title">
+          <h2>
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 2 3.8 5.5V12q.5 6 8.2 10 7.7-4 8.2-10V5.5Z"/><path d="M12 8v5m0 3v.1"/>
+            </svg>Vigilance Météo-France
+          </h2>
+          <a target="_blank" rel="noopener" href="https://vigilance.meteofrance.fr/fr/haute-savoie">Carte du 74 ↗</a>
+        </div>
+        <div id="warnings" role="status">Consultation de la carte départementale…</div>
+      </section>
+      <section id="sources">
+        <h2>Sources et actualisation</h2>
+        <p id="stamp"></p>
+        <p>Source : Météo-France. La collecte des prévisions est prévue chaque heure. Chaque ouverture recharge le dernier bulletin publié et consulte la vigilance départementale. Heures de Paris.</p>
+        <details>
+          <summary>Prévisions officielles et heures de vérification par lieu</summary>
+          <ul id="links"></ul>
+        </details>
+        <p class="resources">
+          <a href="https://vigilance.meteofrance.fr/fr/haute-savoie" target="_blank" rel="noopener">Vigilance Météo-France ↗</a>
+          <a href="https://vigilance.meteofrance.fr/fr/consequences-conseils" target="_blank" rel="noopener">Conseils officiels ↗</a>
+          <a href="https://vigiciel.fr/pluie-neige?g=lpn&amp;modele=arpege" target="_blank" rel="noopener">Vigiciel · ARPÈGE ↗</a>
+        </p>
+      </section>
+    </div>
+  </main>
+</body>
+</html>
