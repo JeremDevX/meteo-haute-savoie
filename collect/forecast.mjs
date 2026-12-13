@@ -6,10 +6,13 @@ function addPeriod(displayed, entry) {
   if (!displayed && !entry) return null;
   const limit = entry?.rain_snow_limit;
   const valid = Number.isFinite(limit) && limit >= 0 && limit <= 10000;
+  // Le libellé conserve les bornes publiées, par exemple « ≤ 10 ».
+  const risk = String(entry?.precipitation_hazard_6h_2 ?? '').trim();
   return {
     ...displayed,
     sky: displayed?.sky || entry?.weather_description || null,
     lpn: valid || limit === 'Non pertinent' ? limit : null,
+    precipitation: /^(?:[≤≥]\s*)?(?:100|[0-9]{1,2})$/.test(risk) ? risk : null,
   };
 }
 

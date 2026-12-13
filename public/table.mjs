@@ -31,14 +31,32 @@ function skyLabel(sky) {
     + escape(sky.replace(/^Eclair/, 'Éclair')) + '</span></div>';
 }
 
+function snowLabel({ lpn, precipitation, sky }) {
+  const height = Number.isFinite(lpn);
+  if (!height && lpn !== 'Non pertinent') return unavailable;
+  const main = height ? '<b>' + lpn.toLocaleString('fr-FR') + ' m</b>'
+    : escape(sky?.replace(/^Eclair/, 'Éclair') || 'Limite non chiffrée');
+  const risk = precipitation ? 'Précip. ' + escape(precipitation) + ' %' : '';
+  const detail = height ? escape(sky || '') : risk;
+  return '<div class="snow-cell">' + weatherIcon(sky || '') + '<div>' + main
+    + (detail ? '<small>' + detail + '</small>' : '') + '</div></div>';
+}
+
+function snowSummary(rows) {
+  const items = rows.flatMap(row => [row.today, row.tomorrow]
+    .flatMap(day => [day?.morning, day?.afternoon]));
+  if (items.every(item => item?.lpn === 'Non pertinent')) {
+    const lowRisk = items.every(item => /^≤\s*10$/.test(item.precipitation));
+    return 'Météo-France ne donne aucune limite chiffrée pour ces deux jours.'
+      + (lowRisk ? ' Le risque de précipitations est inférieur ou égal à 10 % sur les 60 créneaux.'
+        : ' Le tableau indique le temps prévu et le risque de précipitations quand il est publié.');
+  }
+  return 'La limite est indiquée en mètres. Quand Météo-France la juge non pertinente, le tableau affiche le temps prévu et, si disponible, le risque de précipitations.';
+}
+
 function period(item, snow) {
   if (!item) return unavailable;
-  let html = skyLabel(item.sky);
-  if (snow) {
-    const limit = item.lpn;
-    html = Number.isFinite(limit) ? '<b>' + limit.toLocaleString('fr-FR') + ' m</b>'
-      : limit === 'Non pertinent' ? '<span class="missing">Non pertinent</span>' : unavailable;
-  }
+  const html = snow ? snowLabel(item) : skyLabel(item.sky);
   if (!item.savedAt) return html;
   return html + '<small class="saved">Relevé à ' + time(item.savedAt) + '</small>';
 }
@@ -73,6 +91,7 @@ export function tableRows(data, dates) {
 
 export function drawTable(rows, dates, snow) {
   const table = document.querySelector('table');
+  if (snow) document.querySelector('#snow-summary').textContent = snowSummary(rows);
   table.classList.toggle('limits', snow);
   table.setAttribute('aria-label', snow ? 'Limite pluie-neige en mètres' : 'Prévisions de Haute-Savoie');
   table.tHead.innerHTML = headers(dates, snow);

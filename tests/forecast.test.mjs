@@ -16,14 +16,24 @@ test('le rendu du matin prime et la limite pluie-neige est associée au bon cré
     daily_forecast: [{ time: date + 'T00:00Z', daily_wind_icon: 'SSO' }],
     forecast: [
       { time: date + 'T06:00Z', moment_day: 'nuit', rain_snow_limit: 1500 },
-      { time: date + 'T12:00Z', moment_day: 'matin', rain_snow_limit: 0, weather_description: 'Nuageux' },
-      { time: date + 'T18:00Z', moment_day: 'après-midi', rain_snow_limit: 'Non pertinent', weather_description: 'Couvert' },
+      { time: date + 'T12:00Z', moment_day: 'matin', rain_snow_limit: 0, weather_description: 'Nuageux', precipitation_hazard_6h_2: '90' },
+      { time: date + 'T18:00Z', moment_day: 'après-midi', rain_snow_limit: 'Non pertinent', weather_description: 'Couvert', precipitation_hazard_6h_2: '≤ 10' },
     ],
   } };
   const [day] = completeDays(days, source, null, date + 'T09:00Z');
-  assert.deepEqual(day.morning, { sky: 'Neige', lpn: 0 });
-  assert.deepEqual(day.afternoon, { sky: 'Couvert', lpn: 'Non pertinent' });
+  assert.deepEqual(day.morning, { sky: 'Neige', lpn: 0, precipitation: '90' });
+  assert.deepEqual(day.afternoon, { sky: 'Couvert', lpn: 'Non pertinent', precipitation: '≤ 10' });
   assert.equal(day.wind.direction, 'SSO');
+});
+
+test('sans limite ni risque explicites, ne jamais substituer l’isotherme zéro ou une probabilité inventée', () => {
+  const date = '2026-12-14';
+  const source = { properties: { forecast: [
+    { time: date + 'T12:00Z', moment_day: 'matin', iso0: 1850, precipitation_hazard_6h_2: '200' },
+  ] } };
+  const [day] = completeDays([{ date }], source, null, date + 'T09:00Z');
+  assert.equal(day.morning.lpn, null);
+  assert.equal(day.morning.precipitation, null);
 });
 
 test('les créneaux retirés ne sont conservés que pour le même jour avec leur horodatage initial', () => {

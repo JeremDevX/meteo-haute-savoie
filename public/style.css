@@ -106,6 +106,10 @@ td { color: #e4ecf7; padding-block: 6px }
 .first > .missing, .next > .missing { display: block; text-align: center }
 .limits td, .limits thead tr + tr th { text-align: center }
 .limits b { font-size: 16px; color: #a7dbff }
+.snow-cell { display: flex; align-items: center; gap: 10px; text-align: left; margin: auto; width: min(151px, 100%) }
+.snow-cell small { display: block; color: #b6c7dd; font-size: 12px }
+@media (min-width: 981px) { .limits tbody tr { height: 56px } }
+#snow p + p { font-size: 13px; color: var(--muted) }
 .loading td > .missing { display: block; border-radius: 4px; background: #233046; color: transparent; width: 70%; margin: auto }
 .notice, #snow { margin-bottom: 16px; background: #132033; padding: 18px 22px; border-radius: 14px; border: 1px solid var(--edge) }
 .notice { border-color: #97733b; color: #ffe4ae; background: #2a231b }
@@ -172,6 +176,7 @@ summary { cursor: pointer; color: var(--white); margin-block: 16px }
   .limits .first::before { content: "Aujourd’hui · matin" }
   .limits .next::before { content: "Demain · matin" }
   .limits td { border-top: 0; margin-top: 0 }
+  .snow-cell { margin: 0; gap: 6px; font-size: 13px }
   #links { column-count: 1 }
 }
 @media (max-width: 660px) {

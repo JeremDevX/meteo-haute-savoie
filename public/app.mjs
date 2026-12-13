@@ -156,6 +156,7 @@ async function copy() {
   const text = [
     'Haute-Savoie · ' + fullDate(dates[0]) + ' · ' + header,
     'Source : Météo-France · Relevé du ' + stamp(data.checkedAt), $('#notice').textContent,
+    ...(snow ? [$('#snow-summary').textContent] : []),
     'Aujourd’hui · ' + today + ' | Demain · ' + tomorrow, ...lines, '',
     'Vigilance Météo-France', ...warnings,
     'https://vigilance.meteofrance.fr/fr/haute-savoie',
