@@ -30,7 +30,8 @@ jobs:
   deploy:
     needs: bulletin
     runs-on: ubuntu-latest
-    timeout-minutes: 6
+    # L’action Pages peut attendre dix minutes pendant la synchronisation.
+    timeout-minutes: 12
     permissions:
       pages: write
       id-token: write
