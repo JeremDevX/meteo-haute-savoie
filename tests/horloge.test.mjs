@@ -36,3 +36,8 @@ test('si la règle manque ou ne vaut pas 60 minutes, le cron fonctionne sans ré
   verify({ rules: [{ type: 'wait_timer', wait_timer: 1 }] }, false, true);
   verify({ rules: [], event: 'schedule', pages: [last(45)] }, false, false);
 });
+test('ne double pas une minuterie déjà active ni une publication automatique récente', () => {
+  verify({ clocks: [{ ...last(10, 'in_progress', null), timerPending: true }] }, false, false);
+  verify({ pages: [{ ...last(30), actor: { login: 'github-actions[bot]' } }] }, true, false);
+  verify({ clocks: [last(60, 'in_progress', null)] }, true, true);
+});

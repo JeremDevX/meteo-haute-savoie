@@ -18,11 +18,10 @@ jobs:
     timeout-minutes: 2
     permissions:
       contents: read
-      actions: read
+      actions: write
     concurrency: controle-horaire
     outputs:
       arm: ${{ steps.plan.outputs.arm }}
-      collect: ${{ steps.plan.outputs.collect }}
       start: ${{ steps.plan.outputs.start }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -32,23 +31,15 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: node .github/scripts/horloge.mjs
-
-  collecte:
-    needs: controle
-    if: needs.controle.outputs.collect == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 2
-    permissions:
-      actions: write
-    steps:
       - name: Lancer la publication sur main
+        if: steps.plan.outputs.collect == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh api "repos/$GITHUB_REPOSITORY/actions/workflows/pages.yml/dispatches" -f ref=main
 
   attendre:
     needs: controle
-    if: needs.controle.outputs.arm == 'true'
+    if: always() && !cancelled() && needs.controle.outputs.arm == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 2
     environment: meteo-horaire

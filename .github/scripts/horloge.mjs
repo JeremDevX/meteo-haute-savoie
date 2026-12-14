@@ -8,14 +8,16 @@ const environment = 'meteo-horaire';
 // une minuterie absente ou bloquée justifie de réamorcer le cycle.
 export function plan({ now, event, rules, clocks, pages }) {
   const age = run => now - Date.parse(run.created_at);
-  const waiting = clocks.some(run => run.status === 'waiting' && age(run) < 70 * minute);
+  const waiting = clocks.some(run =>
+    (run.status === 'waiting' || run.timerPending) && age(run) < 70 * minute);
   const configured = rules.some(rule => rule.type === 'wait_timer' && rule.wait_timer === 60);
   const busy = pages.some(run => run.status !== 'completed' && age(run) < 25 * minute);
   const previous = pages.find(run => run.conclusion === 'success');
   const elapsed = previous ? age(previous) : Infinity;
   // Le push déclenche déjà pages.yml. Un clic proche de l'échéance évite un doublon.
   // Le cron peut aussi rattraper une collecte qui a échoué.
-  const due = event === 'workflow_dispatch' ? 5 : waiting ? 75 : 55;
+  const automatic = previous?.actor?.login === 'github-actions[bot]';
+  const due = waiting ? 75 : event === 'workflow_dispatch' && !automatic ? 5 : 55;
   return {
     arm: configured && !waiting,
     collect: event !== 'push' && !busy && elapsed >= due * minute,
@@ -38,9 +40,16 @@ async function main() {
   const [settings, clocks, pages] = await Promise.all([
     get('environments/' + environment, true), runs('horloge.yml'), runs('pages.yml'),
   ]);
+  // Pendant que le premier job se termine, GitHub peut encore annoncer
+  // « in_progress » alors que la minuterie est déjà en attente.
+  const others = clocks.workflow_runs.filter(run => String(run.id) !== process.env.GITHUB_RUN_ID);
+  for (const run of others.filter(r => r.status === 'in_progress')) {
+    const pending = await get('actions/runs/' + run.id + '/pending_deployments');
+    run.timerPending = pending.some(item => item.environment.name === environment && item.wait_timer === 60);
+  }
   const decision = plan({
     now: Date.now(), event: GITHUB_EVENT_NAME, rules: settings.protection_rules ?? [],
-    clocks: clocks.workflow_runs, pages: pages.workflow_runs,
+    clocks: others, pages: pages.workflow_runs,
   });
   if (!decision.configured) {
     console.log('::warning::Minuterie de 60 minutes absente dans ' + environment + '. Seul le cron de secours reste actif.');
