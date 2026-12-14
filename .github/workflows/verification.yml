@@ -17,6 +17,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh api "repos/$GITHUB_REPOSITORY/environments" --jq '.environments[] | select(.name=="meteo-horaire") | .protection_rules[] | select(.type=="wait_timer") | .wait_timer'
+          gh api "repos/$GITHUB_REPOSITORY/environments" --jq '.environments[].name | @uri' | while read -r name; do
+            gh api "repos/$GITHUB_REPOSITORY/environments/$name" --jq '{name,wait:[.protection_rules[]? | select(.type=="wait_timer") | .wait_timer]}'
+          done
       - run: npm ci --ignore-scripts
       - run: npm test
