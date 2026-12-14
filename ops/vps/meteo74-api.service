@@ -1,0 +1,21 @@
+[Unit]
+Description=Relais local pour la collecte météo de Haute-Savoie
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+DynamicUser=yes
+# Le conteneur LWS neutralise LoadCredential. Seul systemd ouvre le fichier root.
+StandardInput=file:/etc/meteo74/github-token
+ExecStart=/usr/bin/python3 -I /usr/local/lib/meteo74/dispatch.py
+Restart=on-failure
+RestartSec=5s
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+MemoryMax=96M
+
+[Install]
+WantedBy=multi-user.target

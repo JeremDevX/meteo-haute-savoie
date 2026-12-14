@@ -1,0 +1,28 @@
+name: Vérification horaire du bulletin
+on:
+  schedule:
+    - cron: '19,39,59 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: controle-horaire
+  cancel-in-progress: false
+
+jobs:
+  verifier:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: python3 -B ops/vps/test_dispatch.py
+      - name: Rattraper une publication manquante
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -I ops/vps/dispatch.py --secours

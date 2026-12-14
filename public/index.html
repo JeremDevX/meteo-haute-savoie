@@ -2,6 +2,7 @@
 <html lang="fr">
 <head>
   <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src-attr 'unsafe-inline'; connect-src 'self' https://185.98.136.249/meteo74/actualiser https://api.github.com https://files.data.gouv.fr; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0a111c">
   <meta name="description" content="Le bulletin de 15 communes et stations de Haute-Savoie pour aujourd’hui et demain. Vent, limite pluie-neige et vigilance Météo-France.">
@@ -20,7 +21,7 @@
         <a href="#vigilance">Vigilance<i id="signal"></i></a>
         <a href="#sources">Sources</a>
       </nav>
-      <button id="refresh" type="button" title="Relire le dernier bulletin horaire et consulter la vigilance">
+      <button id="refresh" type="button" title="Demander une collecte Météo-France et vérifier la vigilance">
         <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
           <path d="M20 5v6h-6M4 19v-6h6M5 8a8 8 0 0 1 14.6.9L20 11M4 13l.4 2.1A8 8 0 0 0 19 16"/>
         </svg>Actualiser
@@ -53,6 +54,10 @@
     </div>
     <div class="wrap content">
       <noscript>Activez JavaScript pour consulter les prévisions et la vigilance.</noscript>
+      <div id="refresh-report" hidden>
+        <span id="refresh-status" role="status"></span>
+        <a id="run-link" target="_blank" rel="noopener noreferrer" hidden>Suivre sur GitHub</a>
+      </div>
       <p class="notice" role="alert" id="notice" hidden></p>
       <section id="snow" hidden>
         <h2>Limite pluie-neige</h2>
@@ -81,7 +86,8 @@
       <section id="sources">
         <h2>Sources et actualisation</h2>
         <p id="stamp"></p>
-        <p>Source : Météo-France. La collecte est prévue à la 9ᵉ minute de chaque heure. La publication peut prendre quelques minutes. À l’ouverture, puis toutes les 30 minutes au plus, le site relit le dernier bulletin publié et consulte la vigilance. Le bouton Actualiser fait la même vérification. Heures de Paris.</p>
+        <p>Les prévisions proviennent de Météo-France. La collecte est prévue à la 9ᵉ minute de chaque heure. GitHub peut retarder la publication. Le site relit le bulletin et consulte la vigilance à l’ouverture puis au moins toutes les 30 minutes quand la page reste active. Les heures indiquées sont celles de Paris.</p>
+        <p>Le bouton Actualiser demande une nouvelle collecte et affiche le bulletin dès sa publication. Si une collecte est en cours ou date de moins de cinq minutes, tous les visiteurs partagent son résultat.</p>
         <details>
           <summary>Prévisions officielles et heures de vérification par lieu</summary>
           <ul id="links"></ul>

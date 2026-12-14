@@ -1,0 +1,18 @@
+handle /meteo74/actualiser {
+	@public {
+		method POST
+		header Origin https://jeremdevx.github.io
+	}
+	route {
+		header Access-Control-Allow-Origin https://jeremdevx.github.io
+		header Cache-Control no-store
+		request_body {
+			max_size 1KB
+		}
+		reverse_proxy @public 127.0.0.1:7474 {
+			header_up -Authorization
+			header_up -Cookie
+		}
+		respond 403
+	}
+}

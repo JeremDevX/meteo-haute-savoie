@@ -1,0 +1,19 @@
+[Unit]
+Description=Déclenchement du bulletin de Haute-Savoie sur GitHub Actions
+Requires=meteo74-api.service
+After=meteo74-api.service
+StartLimitIntervalSec=30min
+StartLimitBurst=3
+
+[Service]
+Type=oneshot
+DynamicUser=yes
+ExecStart=/usr/bin/curl --noproxy '*' --fail --silent --show-error --max-time 30 --request POST http://127.0.0.1:7474/meteo74/actualiser
+TimeoutStartSec=40s
+Restart=on-failure
+RestartSec=3min
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+RestrictAddressFamilies=AF_UNIX AF_INET
