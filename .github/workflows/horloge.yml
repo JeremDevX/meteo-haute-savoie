@@ -1,62 +1,28 @@
-name: Horloge du bulletin
+name: Vérification horaire du bulletin
 on:
-  push:
-    branches: [main]
-    paths:
-      - .github/workflows/horloge.yml
-      - .github/scripts/horloge.mjs
-  workflow_dispatch:
   schedule:
-    - cron: '9,39 * * * *'
+    - cron: '19,39,59 * * * *'
+  workflow_dispatch:
 
-permissions: {}
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: controle-horaire
+  cancel-in-progress: false
 
 jobs:
-  controle:
+  verifier:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 2
-    permissions:
-      contents: read
-      actions: write
-    concurrency: controle-horaire
-    outputs:
-      arm: ${{ steps.plan.outputs.arm }}
-      start: ${{ steps.plan.outputs.start }}
+    timeout-minutes: 3
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - id: plan
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: node .github/scripts/horloge.mjs
-      - name: Lancer la publication sur main
-        if: steps.plan.outputs.collect == 'true'
+      - run: python3 -B ops/vps/test_dispatch.py
+      - name: Rattraper une publication manquante
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh api "repos/$GITHUB_REPOSITORY/actions/workflows/pages.yml/dispatches" -f ref=main
-
-  attendre:
-    needs: controle
-    if: always() && !cancelled() && needs.controle.outputs.arm == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 2
-    environment: meteo-horaire
-    concurrency: minuterie-horaire
-    permissions:
-      actions: write
-    steps:
-      - name: Relancer le cycle après les 60 minutes de GitHub
-        env:
-          GH_TOKEN: ${{ github.token }}
-          DEBUT: ${{ needs.controle.outputs.start }}
-        run: |
-          # Évite un enchaînement immédiat si la protection est retirée ou contournée.
-          [[ "$DEBUT" =~ ^[0-9]+$ ]]
-          delai=$(( $(date +%s) - DEBUT ))
-          if (( delai < 3590 || delai > 4200 )); then
-            echo "::warning::Délai anormal ($delai s). Reprise par le cron de secours."
-            exit 0
-          fi
-          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/horloge.yml/dispatches" -f ref=main
+        run: python3 -I ops/vps/dispatch.py --secours

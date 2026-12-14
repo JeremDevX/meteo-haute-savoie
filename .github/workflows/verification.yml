@@ -4,7 +4,6 @@ on:
     branches: [verification/actualisation-meteo]
 permissions:
   contents: read
-  actions: read
 jobs:
   tests:
     runs-on: ubuntu-latest
@@ -13,12 +12,30 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - name: Vérifier la durée du minuteur GitHub
+      - run: npm ci --ignore-scripts
+      - run: npm test
+      - run: python3 -B ops/vps/test_dispatch.py -v
+      - run: systemd-analyze verify ops/vps/meteo74.timer ops/vps/meteo74.service
+  essai:
+    needs: tests
+    if: github.actor == 'JeremDevX' && github.run_attempt == 1
+    permissions:
+      actions: write
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Tester la commande du service horaire avec les droits du job
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh api "repos/$GITHUB_REPOSITORY/environments" --jq '.environments[].name | @uri' | while read -r name; do
-            gh api "repos/$GITHUB_REPOSITORY/environments/$name" --jq '{name,wait:[.protection_rules[]? | select(.type=="wait_timer") | .wait_timer]}'
-          done
-      - run: npm ci --ignore-scripts
-      - run: npm test
+          set -eu
+          export CREDENTIALS_DIRECTORY="$(mktemp -d)"
+          trap 'rm -f "$CREDENTIALS_DIRECTORY/github-token"; rmdir "$CREDENTIALS_DIRECTORY"' EXIT
+          umask 077
+          printf '%s' "$GH_TOKEN" > "$CREDENTIALS_DIRECTORY/github-token"
+          /usr/bin/python3 -I ops/vps/dispatch.py
+          /usr/bin/python3 -I ops/vps/dispatch.py --secours

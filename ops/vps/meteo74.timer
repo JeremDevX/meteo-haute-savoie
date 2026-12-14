@@ -1,0 +1,10 @@
+[Unit]
+Description=Actualisation horaire du bulletin de Haute-Savoie
+
+[Timer]
+OnCalendar=*-*-* *:09:00 UTC
+AccuracySec=5s
+Persistent=true
+
+[Install]
+WantedBy=timers.target
