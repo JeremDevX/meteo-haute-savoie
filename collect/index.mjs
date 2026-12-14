@@ -107,5 +107,5 @@ const checkedAt = new Date().toISOString();
 const count = rows.filter(row => row.checkedAt).length;
 if (!count || datesFrom(checkedAt)[0] !== dates[0]) throw new Error('Collecte invalide ou changement de date');
 console.log(count + '/' + places.length + ' lieux vérifiés');
-await writeFile('public/bulletin.tmp', JSON.stringify({ checkedAt, rows }));
+await writeFile('public/bulletin.tmp', JSON.stringify({ checkedAt, rows, runId: process.env.GITHUB_RUN_ID }));
 await rename('public/bulletin.tmp', 'public/bulletin.json');
