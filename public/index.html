@@ -2,6 +2,7 @@
 <html lang="fr">
 <head>
   <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src-attr 'unsafe-inline'; connect-src 'self' https://api.github.com https://files.data.gouv.fr; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0a111c">
   <meta name="description" content="Le bulletin de 15 communes et stations de Haute-Savoie pour aujourd’hui et demain. Vent, limite pluie-neige et vigilance Météo-France.">
@@ -20,13 +21,30 @@
         <a href="#vigilance">Vigilance<i id="signal"></i></a>
         <a href="#sources">Sources</a>
       </nav>
-      <button id="refresh" type="button" title="Relire le dernier bulletin horaire et consulter la vigilance">
+      <button id="refresh" type="button" aria-haspopup="dialog" title="Relire le bulletin ou lancer une collecte">
         <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
           <path d="M20 5v6h-6M4 19v-6h6M5 8a8 8 0 0 1 14.6.9L20 11M4 13l.4 2.1A8 8 0 0 0 19 16"/>
         </svg>Actualiser
       </button>
     </div>
   </header>
+  <dialog id="refresh-dialog" aria-labelledby="refresh-title">
+    <div class="section-title">
+      <h2 id="refresh-title">Actualiser le bulletin</h2>
+      <button id="close-refresh" type="button" aria-label="Fermer">×</button>
+    </div>
+    <p>Consultez les dernières prévisions publiées et vérifiez la vigilance.</p>
+    <button id="reread" type="button" autofocus>Relire le bulletin</button>
+    <form method="dialog" autocomplete="off">
+      <label for="github-token">Nouvelle collecte Météo-France</label>
+      <p id="token-help">Pour lancer GitHub Actions, utilisez un jeton à durée limitée avec le droit d’écriture sur Actions pour le seul dépôt <strong>JeremDevX/meteo-haute-savoie</strong>.</p>
+      <input id="github-token" type="password" autocomplete="off" placeholder="Jeton GitHub" required
+        aria-label="Jeton GitHub" aria-describedby="token-help token-policy" autocapitalize="none" spellcheck="false">
+      <p id="token-policy">Seul GitHub reçoit le jeton. L’onglet le garde en mémoire. Vous pouvez l’effacer à tout moment ou quitter la page.</p>
+      <button id="dispatch" type="submit">Lancer la collecte</button>
+      <a target="_blank" rel="noopener noreferrer" href="https://github.com/JeremDevX/meteo-haute-savoie/actions/workflows/pages.yml">Ouvrir GitHub Actions ↗</a>
+    </form>
+  </dialog>
   <main>
     <div class="hero">
       <div class="wrap intro">
@@ -53,6 +71,11 @@
     </div>
     <div class="wrap content">
       <noscript>Activez JavaScript pour consulter les prévisions et la vigilance.</noscript>
+      <div id="refresh-report" hidden>
+        <span id="refresh-status" role="status"></span>
+        <a id="run-link" target="_blank" rel="noopener noreferrer" hidden>Suivre sur GitHub ↗</a>
+        <button id="forget-token" type="button" hidden>Oublier le jeton</button>
+      </div>
       <p class="notice" role="alert" id="notice" hidden></p>
       <section id="snow" hidden>
         <h2>Limite pluie-neige</h2>
@@ -81,7 +104,8 @@
       <section id="sources">
         <h2>Sources et actualisation</h2>
         <p id="stamp"></p>
-        <p>Source : Météo-France. La collecte est prévue à la 9ᵉ minute de chaque heure. La publication peut prendre quelques minutes. À l’ouverture, puis toutes les 30 minutes au plus, le site relit le dernier bulletin publié et consulte la vigilance. Le bouton Actualiser fait la même vérification. Heures de Paris.</p>
+        <p>Les prévisions proviennent de Météo-France. La collecte est prévue toutes les heures. GitHub peut retarder la publication. Le site relit le bulletin et consulte la vigilance à l’ouverture puis au moins toutes les 30 minutes quand la page reste active. Les heures indiquées sont celles de Paris.</p>
+        <p>Actualiser permet de relire la dernière publication ou de lancer une collecte avec un jeton GitHub. Tant que ce jeton reste actif dans l’onglet, chaque clic sur Actualiser demande une nouvelle collecte.</p>
         <details>
           <summary>Prévisions officielles et heures de vérification par lieu</summary>
           <ul id="links"></ul>

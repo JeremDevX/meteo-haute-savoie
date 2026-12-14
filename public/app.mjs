@@ -1,13 +1,14 @@
 import { datesFrom, paris } from './places.mjs';
 import { drawTable, showMaps, tableRows, time } from './table.mjs';
 import { fetchVigilance } from './vigilance.mjs';
+import { enableRefresh } from './refresh.mjs';
 
 const $ = selector => document.querySelector(selector);
 const fullDate = day => paris(day, { dateStyle: 'full' });
 const stamp = date => paris(date, { dateStyle: 'short', timeStyle: 'medium' });
 const colors = ['', 'Verte', 'Jaune', 'Orange', 'Rouge'];
 let dates, rows, data, refreshTimer, copyTimer;
-let loading = false;
+let reading;
 
 function add(parent, tag, content, className = '') {
   const el = document.createElement(tag);
@@ -99,18 +100,22 @@ function status(message) {
   if (data && count < rows.length) message += ' Prévisions disponibles pour ' + count + ' lieux sur 15.';
   notice.textContent = message;
   notice.hidden = !message;
-  $('#checked').textContent = date ? (old ? 'Relevé du ' + stamp(date) : 'Vérifié à ' + time(date))
+  $('#checked').textContent = date ? (old ? 'Relevé du ' + stamp(date) : 'Collecte à ' + time(date))
     : 'Prévisions indisponibles';
   $('#stamp').textContent = 'Bulletin du ' + fullDate(dates[0]) + '. Dernière vérification des prévisions'
     + (date ? ' le ' + stamp(date) + '.' : ' indisponible.');
   return count;
 }
 
-async function refresh() {
-  if (loading) return;
-  loading = true;
+// Une lecture automatique ne doit pas écraser le résultat d’une collecte manuelle.
+function refresh(published) {
+  if (reading) return published ? reading.then(() => refresh(published)) : reading;
+  reading = reload(published).finally(() => { reading = null; });
+  return reading;
+}
+
+async function reload(published) {
   clearTimeout(refreshTimer);
-  $('#refresh').disabled = true;
   $('#checked').textContent = 'Vérification en cours…';
   $('#copy').disabled = true;
   dates = datesFrom(Date.now());
@@ -125,7 +130,7 @@ async function refresh() {
   }
   let message = '';
   try {
-    data = await loadForecast();
+    data = published ?? await loadForecast();
   } catch (error) {
     data = null;
     message = error.message + '. Consultez les liens officiels par commune.';
@@ -136,11 +141,10 @@ async function refresh() {
   const count = status(message);
   const boundary = await vigilance;
   $('#copy').disabled = count === 0;
-  $('#refresh').disabled = false;
-  loading = false;
   const now = new Date();
   const hourly = 3600000 - now.getTime() % 3600000;
   refreshTimer = setTimeout(refresh, Math.max(1000, Math.min(hourly, boundary - now, 30 * 60000) + 1000));
+  return data;
 }
 
 async function copy() {
@@ -172,7 +176,7 @@ async function copy() {
     ? 'Copier le bulletin' : 'Copier les limites'; }, 2600);
 }
 
-$('#refresh').addEventListener('click', refresh);
+enableRefresh({ refresh, loadForecast, latest: () => data });
 $('#copy').addEventListener('click', copy);
 window.addEventListener('hashchange', () => {
   selectView();
