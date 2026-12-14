@@ -23,11 +23,11 @@ function bulletin(runId, minute) {
 }
 
 // Le vrai site tourne dans Chrome. Toutes les requêtes sont interceptées, y compris les POST.
-async function openSite(t, viewport) {
+async function openSite(t, viewport, data = bulletin('10', '03')) {
   const page = await browser.newPage({ viewport, serviceWorkers: 'block' });
   page.setDefaultTimeout(9000);
   await page.clock.install({ time: new Date('2026-02-01T10:15:00Z') });
-  const state = { data: bulletin('10', '03'), status: 202, result: { state: 'started', runId: '12' },
+  const state = { data, status: 202, result: { state: 'started', runId: '12' },
     conclusion: null, posts: [], reads: 0, checks: 0 };
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
@@ -64,6 +64,68 @@ async function openSite(t, viewport) {
   await page.locator('#copy:enabled').waitFor();
   return { page, state };
 }
+
+function hourlyBulletin() {
+  const data = bulletin('10', '03');
+  for (const place of data.rows) {
+    place.days.forEach((day, i) => {
+      day.hours = {
+        '07': { sky: 'Neige', night: true, temperature: 0, lpn: 800, precipitation: '80' },
+        '10': { sky: 'Averses', temperature: i + 2, lpn: 1000, wind: { speed: 15, gust: 40, direction: 'SO' } },
+        '16': { sky: 'Nuageux', temperature: 6, lpn: 'Non pertinent', precipitation: '≤ 10' },
+        '20': { sky: 'Ciel clair', night: true, temperature: -1, lpn: 'Non pertinent' },
+      };
+    });
+  }
+  return data;
+}
+
+test('créneaux, jour sélectionné, détail au clavier, limites et copie sur mobile', async t => {
+  const { page, state } = await openSite(t, { width: 375, height: 812 }, hourlyBulletin());
+  assert.equal(await page.locator('.forecast').count(), 15);
+  assert.equal(await page.locator('tbody .moment').count(), 60);
+  assert.equal(await page.isHidden('#notice'), true);
+  const first = page.locator('.forecast').first();
+  assert.deepEqual(await first.locator('.moment strong').allTextContents(), ['0°', '2°', '6°', '−1°']);
+  await first.locator('.expand').focus();
+  await page.keyboard.press('Enter');
+  assert.equal(await page.locator('.details svg').count(), 1);
+  assert.match(await page.innerText('.metrics'), /rafales 40 km\/h/);
+  await page.click('[data-day="1"]');
+  assert.equal(await first.locator('.p1 strong').innerText(), '3°');
+  await page.click('#compact');
+  assert.equal(await page.getAttribute('#compact', 'aria-pressed'), 'true');
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: async text => { window.copied = text; } } });
+  });
+  await page.click('#copy');
+  const text = await page.evaluate(() => window.copied);
+  assert.match(text, /Demain · lundi 2 février 2026/);
+  assert.match(text, /07 h 0° Neige .*10 h 3° Averses .*16 h 6° Nuageux .*20 h -1° Ciel clair/);
+  await page.click('nav a[href="#pluie-neige"]');
+  await page.locator('#snow').waitFor();
+  assert.match(await first.locator('.p0').innerText(), /800 m/);
+  assert.match(await first.locator('.p2').innerText(), /≤ 10 %/);
+  assert.match(await page.locator('#maps a').last().getAttribute('href'), /t=2026-02-02T19:00:00Z$/);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 375);
+  assert.equal(state.posts.length, 0);
+});
+
+test('un premier bulletin du soir privilégie demain et conserve les anciennes synthèses séparées', async t => {
+  const data = hourlyBulletin();
+  for (const place of data.rows) {
+    place.days[0].hours = { '07': null, '10': null, '16': null, '20': null };
+    place.days[0].morning = { sky: 'Couvert', savedAt: '2026-02-01T09:05Z' };
+  }
+  const { page } = await openSite(t, undefined, data);
+  assert.equal(await page.getAttribute('[data-day="1"]', 'aria-pressed'), 'true');
+  assert.match(await page.innerText('#selection'), /demain/);
+  await page.click('[data-day="0"]');
+  assert.match(await page.innerText('thead'), /Synthèse/);
+  assert.doesNotMatch(await page.innerText('thead'), /07 h/);
+  assert.match(await page.innerText('tbody'), /Relevé à 10:05:00/);
+  assert.match(await page.innerText('tbody'), /Non disponible/);
+});
 
 test('ouverture et vérification périodique sans lancer GitHub Actions', async t => {
   const { page, state } = await openSite(t);

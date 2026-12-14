@@ -1,3 +1,8 @@
+// Échéances en heure de Paris, communes au collecteur et aux deux vues.
+export const hours = ['07', '10', '16', '20'];
+export const periods = ['Début de matinée', 'Fin de matinée', 'Après-midi', 'Soirée'];
+export const dayNames = ['Aujourd’hui', 'Demain'];
+
 const town = (name, path) => ({
   name, url: 'https://meteofrance.com/previsions-meteo-france/' + path,
 });
@@ -30,4 +35,12 @@ export const paris = (date, options) => new Date(date).toLocaleString('fr-FR', {
 export function datesFrom(now) {
   const today = new Date(now).toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' });
   return [0, 1, 2].map(n => new Date(Date.parse(today) + n * 86400000).toISOString().slice(0, 10));
+}
+
+// À ces quatre heures, le décalage d’été ou d’hiver est déjà établi à Paris.
+export function mapLink(day, hour) {
+  const noon = new Date(day + 'T12:00:00Z');
+  const offset = Number(paris(noon, { hour: '2-digit', minute: '2-digit' }).slice(0, 2)) - 12;
+  const utc = String(Number(hour) - offset).padStart(2, '0');
+  return 'https://vigiciel.fr/pluie-neige?g=lpn&modele=arpege&t=' + day + 'T' + utc + ':00:00Z';
 }

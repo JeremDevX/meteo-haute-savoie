@@ -1,109 +1,169 @@
-import { paris, places } from './places.mjs';
-import { weatherIcon, windIcon } from './icons.mjs';
+import { dayNames, hours, mapLink, paris, periods, places } from './places.mjs';
+import { periodIcon, weatherIcon, windIcon } from './icons.mjs';
+import { detailRow } from './details.mjs';
 
 const unavailable = '<span class="missing">Non disponible</span>';
-const pin = '<svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M20 10q0 5-8 12-8-7-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="2.7"/></svg>';
-const escape = text => String(text).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+const escape = text => String(text).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
+const skyText = sky => sky?.replace(/^Eclair/, 'Éclair') || '';
+const degrees = n => Number.isFinite(n) ? String(n).replace('-', '−') + '°' : unavailable;
 const shortDate = date => paris(date, { day: 'numeric', month: 'short' });
 export const time = stamp => paris(stamp, { timeStyle: 'medium' });
 
-function headers(dates, snow) {
-  const temp = 'Min / Max <span>°C</span>';
-  const today = snow ? ['Matin', 'Après-midi'] : [temp, 'Matin', 'Après-midi', 'Vent'];
-  const tomorrow = snow ? today : [temp, 'Tendance'];
-  const group = (title, date, count) => '<th scope="colgroup" colspan="' + count
-    + '" class="group">' + title + '<span>' + shortDate(date) + '</span></th>';
-  const labels = fields => fields.map(label => '<th scope="col">' + label + '</th>').join('');
-  return '<tr><th rowspan="2" scope="col">' + pin + 'Commune</th>'
-    + group('Aujourd’hui', dates[0], today.length) + group('Demain', dates[1], tomorrow.length)
-    + '</tr><tr>' + labels(today) + labels(tomorrow) + '</tr>';
+export function tableRows(data, dates) {
+  return places.map(place => {
+    const row = data?.rows.find(r => r.name === place.name);
+    const days = dates.slice(0, 2).map(date => row?.days?.find(day => day.date === date));
+    return { ...place, days, checkedAt: row?.checkedAt, issuedAt: row?.issuedAt };
+  });
+}
+
+// Un ancien bulletin ne donne que deux synthèses. Ne jamais leur attribuer une heure.
+function slotsFor(rows, index) {
+  if (!rows.some(row => hours.some(hour => row.days[index]?.hours?.[hour])) &&
+      rows.some(row => row.days[index]?.morning || row.days[index]?.afternoon)) {
+    return [
+      { label: 'Matin', title: 'Synthèse', read: day => day?.morning },
+      { label: 'Après-midi', title: 'Synthèse', read: day => day?.afternoon },
+    ];
+  }
+  return hours.map((hour, i) => ({
+    label: hour + ' h', title: periods[i], read: day => day?.hours?.[hour],
+  }));
+}
+
+function heading(label, sub, cls, icon = '') {
+  return '<th scope="col" class="' + cls + '"><div>' + icon + label + '</div><small>' + sub + '</small></th>';
+}
+
+function headers(slots, dates, index, snow) {
+  const columns = slots.map((slot, i) => heading(slot.label, slot.title, 'moment p' + i, periodIcon(i)));
+  if (!snow) {
+    columns.unshift(heading('Min / Max', '°C', 'range'));
+    columns.push(heading('Vent', 'km/h', 'breeze'));
+  }
+  columns.push(heading(dayNames[1 - index], shortDate(dates[1 - index]), 'other'));
+  return '<tr>' + heading('Commune', 'Haute-Savoie', 'place') + columns.join('') + '</tr>';
 }
 
 function temperatures(day) {
-  const value = n => Number.isFinite(n) ? String(n).replace('-', '−') + '°' : unavailable;
   if (!day) return unavailable;
-  return '<div class="temp"><b>' + value(day.min) + '</b><span>/</span><b>' + value(day.max) + '</b></div>';
+  const span = '<span class="range-line" aria-hidden="true">/</span>';
+  return '<span class="temp"><b>' + degrees(day.min) + '</b>' + span + '<b>' + degrees(day.max) + '</b></span>';
 }
 
-function skyLabel(sky) {
-  if (!sky) return unavailable;
-  return '<div class="sky">' + weatherIcon(sky) + '<span>'
-    + escape(sky.replace(/^Eclair/, 'Éclair')) + '</span></div>';
+function windLabel(wind) {
+  if (!Number.isFinite(wind?.speed)) return unavailable;
+  const direction = wind.direction || '';
+  const gust = wind.gust > 0 ? '<small>Rafales à ' + escape(wind.gust) + ' km/h</small>' : '';
+  return '<div class="wind">' + windIcon(direction) + '<span>' + wind.speed
+    + ' <span>km/h</span></span></div><small>' + escape(direction) + '</small>' + gust;
 }
 
-function snowLabel({ lpn, precipitation, sky }) {
-  const height = Number.isFinite(lpn);
-  if (!height && lpn !== 'Non pertinent') return unavailable;
-  const main = height ? '<b>' + lpn.toLocaleString('fr-FR') + ' m</b>'
-    : escape(sky?.replace(/^Eclair/, 'Éclair') || 'Limite non chiffrée');
-  const risk = precipitation ? 'Précip. ' + escape(precipitation) + ' %' : '';
-  const detail = height ? escape(sky || '') : risk;
-  return '<div class="snow-cell">' + weatherIcon(sky || '') + '<div>' + main
-    + (detail ? '<small>' + detail + '</small>' : '') + '</div></div>';
+function momentLabel(item, snow) {
+  if (!item) return unavailable;
+  const sky = escape(skyText(item.sky));
+  const risk = item.precipitation ? 'Précip. ' + item.precipitation + ' %' : '';
+  let value = degrees(item.temperature);
+  let detail = sky || unavailable;
+  if (snow) {
+    if (Number.isFinite(item.lpn)) value = item.lpn.toLocaleString('fr-FR') + ' m';
+    else if (item.lpn === 'Non pertinent') {
+      value = escape(risk || 'Sans objet');
+    } else value = unavailable;
+  } else if (!Number.isFinite(item.temperature) && sky) {
+    value = sky;
+    detail = '';
+  }
+  const saved = item.savedAt ? '<small class="saved">Relevé à ' + time(item.savedAt) + '</small>' : '';
+  const wind = item.wind;
+  const speed = Number.isFinite(wind?.speed) ? 'Vent ' + (wind.direction || '') + ' ' + wind.speed + ' km/h' : '';
+  const tip = [speed, wind?.gust > 0 && 'Rafales à ' + wind.gust + ' km/h', risk].filter(Boolean).join(' · ');
+  return '<div class="reading" title="' + escape(tip) + '">' + weatherIcon(item.sky || '', item.night)
+    + '<div><strong>' + value + '</strong><small>' + detail + '</small>' + saved + '</div></div>';
 }
 
-function snowSummary(rows) {
-  const items = rows.flatMap(row => [row.today, row.tomorrow]
-    .flatMap(day => [day?.morning, day?.afternoon]));
+function comparison(day, label) {
+  const sky = day?.sky;
+  const summary = day ? '<div class="reading">' + weatherIcon(sky || '')
+    + '<div>' + temperatures(day) + '<small>' + (escape(skyText(sky)) || unavailable) + '</small></div></div>' : unavailable;
+  return '<td class="other" data-label="' + label + '">' + summary + '</td>';
+}
+
+function rowHtml(place, index, snow, slots) {
+  const day = place.days[index];
+  const altitude = place.altitude ? ' <span class="altitude">' + place.altitude.toLocaleString('fr-FR') + ' m</span>' : '';
+  const name = '<th scope="row" class="place"><div class="town"><button type="button" class="expand" aria-expanded="false"'
+    + ' title="Détail horaire" aria-label="Détail horaire · ' + place.name + '">'
+    + '<svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>'
+    + '<a href="' + place.url + '" title="Source : Météo-France" target="_blank" rel="noopener">'
+    + place.name + altitude + '</a></div></th>';
+  const items = slots.map((slot, i) => '<td class="moment p' + i + '" data-label="' + slot.label + '">'
+    + momentLabel(slot.read(day), snow) + '</td>');
+  if (!snow) {
+    items.unshift('<td class="range">' + temperatures(day) + '</td>');
+    items.push('<td class="breeze">' + windLabel(day?.wind) + '</td>');
+  }
+  return '<tr class="forecast">' + name + items.join('') + comparison(place.days[1 - index], dayNames[1 - index]) + '</tr>';
+}
+
+function renderRows(body, rows, index, snow, slots) {
+  const expanded = body.querySelector('[aria-expanded="true"]')?.closest('tr').sectionRowIndex;
+  const focused = [...body.querySelectorAll('.forecast')].indexOf(document.activeElement?.closest('.forecast'));
+  body.innerHTML = rows.map(place => rowHtml(place, index, snow, slots)).join('');
+  const forecasts = [...body.rows];
+  function toggle(tr) {
+    const active = body.querySelector('[aria-expanded="true"]');
+    const button = tr.querySelector('.expand');
+    if (active) {
+      active.setAttribute('aria-expanded', 'false');
+      body.querySelector('.details').remove();
+    }
+    if (active === button) return;
+    button.setAttribute('aria-expanded', 'true');
+    detailRow(tr, rows[forecasts.indexOf(tr)].days[index], slots);
+  }
+  if (expanded != null) toggle(forecasts[expanded]);
+  if (forecasts[focused]) forecasts[focused].querySelector('.expand').focus({ preventScroll: true });
+  body.onclick = event => {
+    const tr = event.target.closest('.forecast');
+    if (!tr || event.target.closest('a')) return;
+    if (event.target.closest('button') || !window.getSelection()?.toString()) toggle(tr);
+  };
+}
+
+function showMaps(date) {
+  const links = hours.map(hour => '<a href="' + mapLink(date, hour) + '" target="_blank" rel="noopener">'
+    + hour + ' h ↗</a>');
+  document.querySelector('#maps').innerHTML = '<strong>Vigiciel · ARPÈGE</strong>' + links.join('');
+}
+
+function snowSummary(items) {
   if (items.every(item => item?.lpn === 'Non pertinent')) {
     const lowRisk = items.every(item => /^≤\s*10$/.test(item.precipitation));
-    return 'Météo-France ne donne aucune limite chiffrée pour ces deux jours.'
-      + (lowRisk ? ' Le risque de précipitations est inférieur ou égal à 10 % sur les 60 créneaux.'
+    return 'Météo-France ne donne aucune limite chiffrée pour ce jour.'
+      + (lowRisk ? ' Le risque de précipitations est inférieur ou égal à 10 % sur les ' + items.length + ' créneaux.'
         : ' Le tableau indique le temps prévu et le risque de précipitations quand il est publié.');
   }
   return 'La limite est indiquée en mètres. Quand Météo-France la juge non pertinente, le tableau affiche le temps prévu et, si disponible, le risque de précipitations.';
 }
 
-function period(item, snow) {
-  if (!item) return unavailable;
-  const html = snow ? snowLabel(item) : skyLabel(item.sky);
-  if (!item.savedAt) return html;
-  return html + '<small class="saved">Relevé à ' + time(item.savedAt) + '</small>';
-}
-
-function windLabel(wind) {
-  if (!wind || !Number.isFinite(wind.speed)) return unavailable;
-  const direction = wind.direction || '';
-  const gust = wind.gust > 0 ? '<small>Rafales à ' + escape(wind.gust) + ' km/h</small>' : '';
-  return '<div class="wind">' + windIcon(direction) + '<span>' + wind.speed
-    + ' <span>km/h</span></span> <em>' + escape(direction) + '</em></div>' + gust;
-}
-
-function columns(day, tomorrow, snow) {
-  const cell = (label, data, cls = '') => '<td class="' + cls + '" data-label="' + label + '">' + data + '</td>';
-  if (snow) {
-    return cell('Matin', period(day?.morning, true), tomorrow ? 'next' : 'first')
-      + cell('Après-midi', period(day?.afternoon, true));
-  }
-  const first = cell('Min / Max', temperatures(day), tomorrow ? 'next' : 'first');
-  if (tomorrow) return first + cell('Tendance', skyLabel(day?.sky), 'trend');
-  return first + cell('Matin', period(day?.morning)) + cell('Après-midi', period(day?.afternoon))
-    + cell('Vent', windLabel(day?.wind), 'wind-cell');
-}
-
-export function tableRows(data, dates) {
-  return places.map(place => {
-    const row = data?.rows.find(r => r.name === place.name);
-    const [today, tomorrow] = dates.map(date => row?.days?.find(day => day.date === date));
-    return { ...place, today, tomorrow, checkedAt: row?.checkedAt, issuedAt: row?.issuedAt };
-  });
-}
-
-export function drawTable(rows, dates, snow) {
+export function drawTable(rows, dates, index, snow) {
   const table = document.querySelector('table');
-  if (snow) document.querySelector('#snow-summary').textContent = snowSummary(rows);
+  const slots = slotsFor(rows, index);
+  const items = rows.flatMap(row => slots.map(slot => slot.read(row.days[index])));
+  if (snow) {
+    document.querySelector('#snow-summary').textContent = snowSummary(items);
+    showMaps(dates[index]);
+  }
   table.classList.toggle('limits', snow);
-  table.setAttribute('aria-label', snow ? 'Limite pluie-neige en mètres' : 'Prévisions de Haute-Savoie');
-  table.tHead.innerHTML = headers(dates, snow);
-  table.tBodies[0].innerHTML = rows.map(place => {
-    const altitude = place.altitude ? ' <span class="altitude">' + place.altitude.toLocaleString('fr-FR') + ' m</span>' : '';
-    return '<tr><th scope="row"><a href="' + place.url + '" title="Source : Météo-France" target="_blank" rel="noopener">'
-      + place.name + altitude + '</a></th>' + columns(place.today, false, snow)
-      + columns(place.tomorrow, true, snow) + '</tr>';
-  }).join('');
+  table.classList.toggle('legacy', slots.length === 2);
+  const subject = snow ? 'Limite pluie-neige en mètres' : 'Prévisions de Haute-Savoie';
+  table.setAttribute('aria-label', subject + ' · ' + dayNames[index] + ' ' + shortDate(dates[index]));
+  table.tHead.innerHTML = headers(slots, dates, index, snow);
+  renderRows(table.tBodies[0], rows, index, snow, slots);
   const note = document.querySelector('#archive');
-  note.hidden = !table.querySelector('.saved');
-  note.textContent = 'Les créneaux horodatés ne figurent plus sur la page du jour. Leur dernière prévision vérifiée aujourd’hui est conservée.';
+  note.hidden = !items.some(item => item?.savedAt);
+  note.textContent = '« Relevé à » indique la dernière collecte d’un créneau que Météo-France a retiré. Il s’agit de la prévision publiée avant son échéance.';
   document.querySelector('#links').innerHTML = rows.map(row => {
     const stamp = row.checkedAt ? time(row.checkedAt) : unavailable;
     const issued = row.issuedAt ? ' · édition du ' + shortDate(row.issuedAt) + ' à ' + time(row.issuedAt) : '';
@@ -112,18 +172,30 @@ export function drawTable(rows, dates, snow) {
   }).join('');
 }
 
-export function showMaps(dates) {
-  const maps = document.querySelector('#maps');
-  maps.innerHTML = '<strong>Carte Vigiciel · ARPÈGE</strong>';
-  for (const [i, title] of ['Aujourd’hui', 'Demain'].entries()) {
-    for (const hour of ['06', '12']) {
-      const stamp = dates[i] + 'T' + hour + ':00:00Z';
-      const link = document.createElement('a');
-      link.href = 'https://vigiciel.fr/pluie-neige?g=lpn&modele=arpege&t=' + stamp;
-      link.target = '_blank';
-      link.rel = 'noopener';
-      link.textContent = title + ' ' + paris(stamp, { hour: '2-digit' }) + ' ↗';
-      maps.append(link);
+// Les libellés visuels des cartes mobiles et l’ordre des colonnes ne doivent
+// pas modifier le texte que l’animateur reprend à l’antenne.
+export function copyLines(rows, index, snow) {
+  const slots = slotsFor(rows, index);
+  const summary = day => day ? [day.min, day.max].map(n => Number.isFinite(n) ? n + '°' : 'Non disponible').join(' / ') : 'Non disponible';
+  return rows.map(place => {
+    const day = place.days[index], other = place.days[1 - index];
+    const parts = [place.name + (place.altitude ? ' ' + place.altitude + ' m' : '')];
+    if (!snow) parts.push(summary(day));
+    for (const slot of slots) {
+      const item = slot.read(day);
+      let value = skyText(item?.sky);
+      if (snow) {
+        if (Number.isFinite(item?.lpn)) value = item.lpn + ' m, ' + value;
+        else if (item?.lpn === 'Non pertinent') value += item.precipitation ? ', précip. ' + item.precipitation + ' %' : ', sans objet';
+        else value = '';
+      } else if (Number.isFinite(item?.temperature)) value = item.temperature + '° ' + value;
+      const saved = item?.savedAt ? ' (relevé à ' + time(item.savedAt) + ')' : '';
+      parts.push(slot.label + ' ' + (value || 'Non disponible') + saved);
     }
-  }
+    const wind = day?.wind;
+    if (!snow) parts.push(Number.isFinite(wind?.speed) ? 'Vent ' + wind.speed + ' km/h ' + (wind.direction || '')
+      + (wind.gust > 0 ? ', rafales à ' + wind.gust + ' km/h' : '') : 'Vent non disponible');
+    parts.push(dayNames[1 - index] + ' ' + summary(other) + ' ' + skyText(other?.sky));
+    return parts.join(' | ');
+  });
 }

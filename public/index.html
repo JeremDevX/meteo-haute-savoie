@@ -8,10 +8,13 @@
   <meta name="description" content="Le bulletin de 15 communes et stations de Haute-Savoie pour aujourd’hui et demain. Vent, limite pluie-neige et vigilance Météo-France.">
   <title>Météo 74 · Haute-Savoie</title>
   <link rel="icon" href="logo.svg">
+  <link rel="preload" href="dm-sans.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="forecast.css">
   <script type="module" src="app.mjs"></script>
 </head>
 <body>
+  <div class="panorama" aria-hidden="true"></div>
   <header>
     <div class="wrap bar">
       <a class="brand" href="./"><img src="logo.svg" width="40" height="32" alt="">Météo<span>74</span></a>
@@ -40,16 +43,17 @@
           </div>
           <h1>Haute-Savoie</h1>
           <div class="meta">
-            <span>15 communes et stations</span>
+            <span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10q0 5-8 12-8-7-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="2.7"/></svg>15 communes et stations</span>
             <span id="checked" role="status">Vérification en cours…</span>
           </div>
         </div>
-        <button id="copy" disabled type="button">
+        <a class="warning-link" href="#vigilance" hidden>
           <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
-            <rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 5V4Q15 3 13 3H5Q3 3 3 5v10q0 1 2 1"/>
+            <path d="M12 2 3.8 5.5V12q.5 6 8.2 10 7.7-4 8.2-10V5.5Z"/><path d="M12 8v5m0 3v.1"/>
           </svg>
-          <span aria-live="polite">Copier le bulletin</span>
-        </button>
+          <span></span>
+          <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+        </a>
       </div>
     </div>
     <div class="wrap content">
@@ -59,10 +63,28 @@
         <a id="run-link" target="_blank" rel="noopener noreferrer" hidden>Suivre sur GitHub</a>
       </div>
       <p class="notice" role="alert" id="notice" hidden></p>
+      <div class="toolbar">
+        <div class="switch" role="group" aria-label="Jour des prévisions détaillées">
+          <button type="button" aria-pressed="true" data-day="0">Aujourd’hui <span></span></button>
+          <button type="button" aria-pressed="false" data-day="1">Demain <span></span></button>
+        </div>
+        <div class="actions">
+          <button type="button" id="compact" aria-pressed="false" title="Vue compacte" aria-label="Vue compacte">
+            <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5h16M4 10h16M4 15h16M4 20h16"/></svg>
+          </button>
+          <button id="copy" disabled type="button">
+            <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+              <rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 5V4Q15 3 13 3H5Q3 3 3 5v10q0 1 2 1"/>
+            </svg>
+            <span aria-live="polite">Copier le bulletin</span>
+          </button>
+        </div>
+      </div>
+      <p class="note" role="status" id="selection" hidden></p>
       <section id="snow" hidden>
         <h2>Limite pluie-neige</h2>
         <p id="snow-summary"></p>
-        <p>La carte ARPÈGE sur Vigiciel donne une limite théorique par massif, même par temps sec.</p>
+        <p>La carte ARPÈGE sur Vigiciel donne une limite théorique par massif. Les liens suivent le jour sélectionné, en heure de Paris.</p>
         <div id="maps"></div>
       </section>
       <div class="panel forecasts">
@@ -86,6 +108,7 @@
       <section id="sources">
         <h2>Sources et actualisation</h2>
         <p id="stamp"></p>
+        <p>Les quatre colonnes donnent les prévisions à 7 h, 10 h, 16 h et 20 h. Les horaires des stations sont convertis de l’UTC à l’heure de Paris pour comparer les 15 lieux au même instant. Les minima, maxima et le vent résument le jour sélectionné. Les panoramas sont décoratifs.</p>
         <p>Les prévisions proviennent de Météo-France. La collecte est prévue à la 9ᵉ minute de chaque heure. GitHub peut retarder la publication. Le site relit le bulletin et consulte la vigilance à l’ouverture puis au moins toutes les 30 minutes quand la page reste active. Les heures indiquées sont celles de Paris.</p>
         <p>Le bouton Actualiser demande une nouvelle collecte et affiche le bulletin dès sa publication. Si une collecte est en cours ou date de moins de cinq minutes, tous les visiteurs partagent son résultat.</p>
         <details>

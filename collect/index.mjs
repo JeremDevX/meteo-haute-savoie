@@ -4,7 +4,7 @@ import { chromium } from 'playwright-core';
 import { places, datesFrom } from '../public/places.mjs';
 import { readStation } from './stations.mjs';
 import { readTown } from './towns.mjs';
-import { completeDays } from './forecast.mjs';
+import { completeDays, hasUpcomingHours, selectSource } from './forecast.mjs';
 
 async function getPrevious() {
   try {
@@ -23,14 +23,14 @@ async function getPrevious() {
 }
 
 async function load(page, place, dates, previous) {
-  // Observer les données de la page pour compléter la direction et la limite
-  // pluie-neige. L'authentification du site reste entièrement dans le navigateur.
-  const replies = [];
+  // Les deux réponses sont déjà chargées par les onglets Jours et Heures.
+  const summaries = [];
+  const hourly = [];
   page.on('response', response => {
     const url = new URL(response.url());
-    if (url.pathname.endsWith('/forecast/gp') && url.searchParams.has('instants') && response.ok()) {
-      replies.push(response.json().catch(() => null));
-    }
+    if (!url.pathname.endsWith('/forecast/gp') || !response.ok()) return;
+    if (url.searchParams.has('instants')) summaries.push(response.json().catch(() => null));
+    else if (url.searchParams.get('day') === '2') hourly.push(response.json().catch(() => null));
   });
   const res = await page.goto(place.url, { waitUntil: 'domcontentloaded', timeout: 24000 });
   if (!res?.ok() || new URL(page.url()).pathname !== new URL(place.url).pathname) {
@@ -41,14 +41,12 @@ async function load(page, place, dates, previous) {
     return (settings?.mf_atmogramme_v3_default || settings?.mf_atmogramme_v3_montagne)?.poi?.id;
   });
   const days = place.altitude ? await readStation(page, place, dates) : await readTown(page, dates);
-  const source = (await Promise.all(replies)).find(item => item?.properties?.insee === id
-    && (!place.altitude || Number(item.properties.altitude) === place.altitude));
-  const checkedAt = new Date().toISOString();
-  const issued = Date.parse(source?.update_time);
-  if (Number.isFinite(issued) && (Date.now() - issued > 12 * 3600000 || issued > Date.now() + 300000)) {
-    throw new Error('Édition Météo-France hors délai');
-  }
-  completeDays(days, source, previous, checkedAt);
+  const now = Date.now();
+  const source = selectSource(await Promise.all(summaries), id, place.altitude, now);
+  const details = selectSource(await Promise.all(hourly), id, place.altitude, now);
+  if (summaries.length && !source) throw new Error('Édition Météo-France invalide ou hors délai');
+  const checkedAt = new Date(now).toISOString();
+  completeDays(days, source, previous, checkedAt, details);
   if (!days.some(day => day.min != null || day.max != null || day.sky)) throw new Error('Prévision vide');
   console.log(place.name, days[0].min, days[0].max, days[1].sky, source?.update_time || 'DOM seul');
   return { name: place.name, checkedAt, issuedAt: source?.update_time, days };
@@ -73,7 +71,7 @@ async function visit(browser, place, dates, previous) {
       const row = await load(page, place, dates, previous);
       const days = row.days.slice(0, 2);
       if (days.every(day => day.min != null && day.max != null && day.sky)
-          && days[1].morning?.sky && days[1].afternoon?.sky) return row;
+          && days[1].morning?.sky && days[1].afternoon?.sky && hasUpcomingHours(days, row.checkedAt)) return row;
       partial = row;
       console.warn(place.name, 'Prévision partielle');
     } catch (error) {

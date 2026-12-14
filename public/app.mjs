@@ -1,5 +1,5 @@
-import { datesFrom, paris } from './places.mjs';
-import { drawTable, showMaps, tableRows, time } from './table.mjs';
+import { datesFrom, dayNames, hours, paris } from './places.mjs';
+import { copyLines, drawTable, tableRows, time } from './table.mjs';
 import { fetchVigilance } from './vigilance.mjs';
 import { enableRefresh } from './refresh.mjs';
 
@@ -9,6 +9,7 @@ const stamp = date => paris(date, { dateStyle: 'short', timeStyle: 'medium' });
 const colors = ['', 'Verte', 'Jaune', 'Orange', 'Rouge'];
 let dates, rows, data, refreshTimer, copyTimer;
 let reading;
+let selectedDate, dayIndex = 0;
 
 function add(parent, tag, content, className = '') {
   const el = document.createElement(tag);
@@ -23,6 +24,12 @@ function showWarnings(map) {
   box.replaceChildren();
   $('#signal').className = 'level-' + map.level;
   $('#signal').title = 'Vigilance ' + colors[map.level].toLowerCase();
+  const badge = $('.warning-link');
+  badge.className = 'warning-link level-' + map.level;
+  const activeNames = map.alerts.filter(alert => Date.parse(alert.start) <= Date.now()).map(alert => alert.name);
+  const suffix = activeNames.length ? ' · ' + activeNames.join(', ') : '';
+  badge.querySelector('span').textContent = $('#signal').title + suffix;
+  badge.hidden = false;
   const info = add(box, 'div', '', 'alert-status');
   add(info, 'b', colors[map.level], 'badge level-' + map.level);
   add(info, 'span', map.level === 1
@@ -36,6 +43,7 @@ function showWarnings(map) {
     const detail = add(box, 'div', '', 'phenomenon');
     add(detail, 'strong', (active ? 'En cours' : 'À venir') + ' · ' + alert.name
       + ' · ' + colors[alert.level].toLowerCase());
+    detail.append(' ');
     add(detail, 'span', range);
     for (const line of alert.advice) advice.add(line);
     if (alert.bulletin.length) {
@@ -50,6 +58,7 @@ function showWarnings(map) {
 }
 
 async function checkWarnings() {
+  $('.warning-link').hidden = true;
   $('#signal').className = '';
   $('#signal').removeAttribute('title');
   $('#warnings').textContent = 'Consultation de la carte départementale…';
@@ -73,7 +82,20 @@ function selectView() {
     if (link.hash === current) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   }
-  drawTable(rows, dates, snow);
+  const available = i => rows.some(row => hours.some(hour => row.days[i]?.hours?.[hour]));
+  const chooseTomorrow = !selectedDate && !available(0) && available(1);
+  dayIndex = selectedDate === dates[1] || chooseTomorrow ? 1 : 0;
+  for (const button of document.querySelectorAll('[data-day]')) {
+    const i = Number(button.dataset.day);
+    button.setAttribute('aria-pressed', String(i === dayIndex));
+    button.querySelector('span').textContent = paris(dates[i], { day: 'numeric', month: 'short' });
+  }
+  const message = $('#selection');
+  message.hidden = !data || (!chooseTomorrow && available(dayIndex));
+  message.textContent = chooseTomorrow
+    ? 'Les créneaux du jour sont indisponibles. Le tableau affiche demain.'
+    : 'Ce bulletin ne contient pas de prévisions horaires pour le jour sélectionné.';
+  drawTable(rows, dates, dayIndex, snow);
   $('#copy span').textContent = snow ? 'Copier les limites' : 'Copier le bulletin';
 }
 
@@ -93,7 +115,7 @@ async function loadForecast() {
 
 function status(message) {
   const notice = $('#notice');
-  const count = rows.filter(r => r.today && r.tomorrow).length;
+  const count = rows.filter(r => r.days.every(Boolean)).length;
   const date = data?.checkedAt;
   const old = date && (Date.now() - Date.parse(date) > 90 * 60000 || datesFrom(date)[0] !== dates[0]);
   if (old) message = 'Relevé du ' + stamp(date) + '. Nouvelle vérification des prévisions en attente.';
@@ -104,7 +126,7 @@ function status(message) {
     : 'Prévisions indisponibles';
   $('#stamp').textContent = 'Bulletin du ' + fullDate(dates[0]) + '. Dernière vérification des prévisions'
     + (date ? ' le ' + stamp(date) + '.' : ' indisponible.');
-  return count;
+  return rows.some(row => row.days.some(Boolean));
 }
 
 // Une lecture automatique ne doit pas écraser le résultat d’une collecte manuelle.
@@ -119,9 +141,11 @@ async function reload(published) {
   $('#checked').textContent = 'Vérification en cours…';
   $('#copy').disabled = true;
   dates = datesFrom(Date.now());
+  if (!dates.includes(selectedDate)) selectedDate = undefined;
   $('#today').dateTime = dates[0];
   $('#today').textContent = fullDate(dates[0]);
-  showMaps(dates);
+  const hour = Number(paris(Date.now(), { hour: '2-digit', minute: '2-digit' }).slice(0, 2));
+  document.body.classList.toggle('night', hour >= 19 || hour < 7);
   const vigilance = checkWarnings();
   if (!rows) {
     rows = tableRows(null, dates);
@@ -138,9 +162,9 @@ async function reload(published) {
   rows = tableRows(data, dates);
   $('table').classList.remove('loading');
   selectView();
-  const count = status(message);
+  const canCopy = status(message);
   const boundary = await vigilance;
-  $('#copy').disabled = count === 0;
+  $('#copy').disabled = !canCopy;
   const now = new Date();
   const hourly = 3600000 - now.getTime() % 3600000;
   refreshTimer = setTimeout(refresh, Math.max(1000, Math.min(hourly, boundary - now, 30 * 60000) + 1000));
@@ -149,19 +173,16 @@ async function reload(published) {
 
 async function copy() {
   const snow = !$('#snow').hidden;
-  const header = snow ? 'Limite pluie-neige (m)' : 'Prévisions (°C)';
-  const today = snow ? 'Matin / Après-midi' : 'Min / Max, matin, après-midi, vent';
-  const tomorrow = snow ? today : 'Min / Max, tendance';
-  const lines = [...document.querySelectorAll('tbody tr')].map(tr =>
-    [...tr.cells].map(td => td.innerText.trim().replace(/\s*\n\s*/g, ' ')).join(' | '));
+  const header = snow ? 'Limite pluie-neige (m)' : 'Prévisions (°C) · min / max et vent du jour';
+  const lines = copyLines(rows, dayIndex, snow);
   const warnings = [...$('#warnings').children].map(el => el.classList.contains('phenomenon')
     ? [...el.children].map(child => child.innerText).join(' · ') : el.innerText);
   if (!warnings.length) warnings.push($('#warnings').innerText);
   const text = [
-    'Haute-Savoie · ' + fullDate(dates[0]) + ' · ' + header,
+    'Haute-Savoie · ' + dayNames[dayIndex] + ' · ' + fullDate(dates[dayIndex]) + ' · ' + header,
     'Source : Météo-France · Relevé du ' + stamp(data.checkedAt), $('#notice').textContent,
     ...(snow ? [$('#snow-summary').textContent] : []),
-    'Aujourd’hui · ' + today + ' | Demain · ' + tomorrow, ...lines, '',
+    ...lines, '',
     'Vigilance Météo-France', ...warnings,
     'https://vigilance.meteofrance.fr/fr/haute-savoie',
   ].join('\n');
@@ -171,12 +192,25 @@ async function copy() {
   } catch {
     $('#copy span').textContent = 'Copie impossible';
   }
+  $('#copy').dataset.feedback = $('#copy span').textContent;
   clearTimeout(copyTimer);
-  copyTimer = setTimeout(() => { $('#copy span').textContent = $('#snow').hidden
-    ? 'Copier le bulletin' : 'Copier les limites'; }, 2600);
+  copyTimer = setTimeout(() => {
+    delete $('#copy').dataset.feedback;
+    $('#copy span').textContent = $('#snow').hidden ? 'Copier le bulletin' : 'Copier les limites';
+  }, 2600);
 }
 
 enableRefresh({ refresh, loadForecast });
+for (const button of document.querySelectorAll('[data-day]')) {
+  button.addEventListener('click', () => {
+    selectedDate = dates[Number(button.dataset.day)];
+    selectView();
+  });
+}
+$('#compact').addEventListener('click', event => {
+  const compact = document.body.classList.toggle('compact');
+  event.currentTarget.setAttribute('aria-pressed', String(compact));
+});
 $('#copy').addEventListener('click', copy);
 window.addEventListener('hashchange', () => {
   selectView();

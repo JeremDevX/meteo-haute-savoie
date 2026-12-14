@@ -1,0 +1,198 @@
+/* Comparaison des heures en colonnes sur bureau, par lieu sur mobile. */
+.forecasts { box-shadow: 0 16px 54px #02071129; border-color: #30425b }
+table { border-collapse: separate; border-spacing: 0; width: 100%; table-layout: fixed; font-size: 14px }
+th, td { padding: 6px 9px; text-align: left; vertical-align: middle; overflow-wrap: anywhere }
+.place { width: 18.5%; padding-left: 1.15% }
+thead .place { padding-left: calc(1.15% + 28px) }
+.range { width: 10%; text-align: center }
+.breeze { width: 10.4% }
+.other { width: 14%; padding-left: 1.4%; border-left: 1px solid #2b3b53 }
+thead { position: sticky; top: 0; z-index: 1 }
+thead th {
+  color: #e7f2ff; height: 72px; background: #18263c;
+  box-shadow: inset 0 -1px 0 #344561; font-size: 15px; font-weight: 680;
+}
+thead .place { border-radius: 16px 0 0 0 }
+thead .other { border-radius: 0 16px 0 0; background: #1b2c45 }
+thead small, td small { display: block; color: var(--muted); font-size: 12px; font-weight: 460; line-height: 1.22; margin-top: 3px }
+thead th > div { display: flex; gap: 7px; align-items: center }
+thead .range > div { justify-content: center }
+thead .hour-icon { color: var(--sun); width: 19px; height: 19px }
+.p0 { --sun: #ffaf7a }
+.p1 { --sun: #ffd26b }
+.p2 { --sun: #ffbd61 }
+.p3 { --sun: #bfbaff }
+thead .moment { padding-left: 1.5% }
+thead .moment, tbody .moment { transition: background-color .18s }
+tbody tr { height: 62px }
+tbody .forecast { cursor: pointer }
+tbody tr:nth-child(even) { background: #ffffff02 }
+tbody td.other { background: #779df808 }
+tbody tr:last-child .other { border-bottom-right-radius: 16px }
+tbody tr + tr > * { border-top: 1px solid #253448 }
+tbody tr:hover, tbody tr:focus-within { background: #1a2a43 }
+tbody th a { display: inline-block; font-size: 14.5px; font-weight: 630; color: var(--white); line-height: 1.3; letter-spacing: -.015em }
+tbody th a:hover { color: var(--accent) }
+.town { display: flex; align-items: center; gap: 2px }
+.expand {
+  margin-left: -5px; width: 31px; height: 34px; padding: 0;
+  justify-content: center; color: #90abc9; background: none; border: 0; backdrop-filter: none; flex: none;
+}
+.expand .icon { width: 16px; height: 16px; stroke-width: 2.2 }
+.expand[aria-expanded=true] .icon { transform: rotate(90deg); color: var(--accent) }
+.forecast:has(+ .details) { background: #1b2f48 }
+.details td { padding: 0 }
+.detail-content {
+  display: flex; align-items: center; gap: 5%; padding: 16px 3%;
+  background: linear-gradient(115deg,#101f35,#0b1525); box-shadow: inset 3px 0 #7fcaff;
+}
+.detail-content svg { width: 29%; max-height: 145px; font-size: 13px; text-anchor: middle }
+.metrics { flex: 1; min-width: 0 }
+.metric {
+  display: grid; grid-template-columns: 1.3fr repeat(4,1fr); align-items: center;
+  gap: 6px; padding: 6px 0; font-size: 13px;
+}
+.metric + .metric { border-top: 1px solid #ffffff12 }
+.metric span:first-child { color: var(--muted); font-weight: 500 }
+.metric span:not(:first-child) { text-align: center }
+.metric:first-child { color: var(--accent); font-weight: 680 }
+.altitude { display: inline-block; margin-left: 4px; font-size: 12px; font-weight: 450; color: var(--muted); white-space: nowrap }
+td { color: #eaf2ff }
+.temp, .reading, .wind { display: flex; align-items: center }
+.temp { justify-content: center; font-size: 16px; gap: 7px; white-space: nowrap; line-height: 1.25 }
+.temp b { font-weight: 710; color: #79c7ff; min-width: 1.7em; text-align: right }
+.temp b:last-child { color: #ffad84; text-align: left }
+.range-line { color: #778eac; font-size: 13px }
+.range .range-line {
+  color: transparent; height: 4px; border-radius: 4px; width: clamp(14px,1.8vw,32px);
+  background: linear-gradient(90deg,#6cbaff,#aaa9cc,#ffab81);
+}
+.temp:has(.missing) { white-space: normal; flex-wrap: wrap }
+.temp:has(.missing) b { min-width: 0 }
+.reading { gap: clamp(7px,.75vw,13px); line-height: 1.2 }
+.reading > div { min-width: 0 }
+.reading strong { font-size: 16px; font-weight: 670; color: var(--white) }
+.reading small { margin-top: 2px; color: #becde1; font-size: 12px }
+.reading .saved { color: #94aecf; font-size: 10px; white-space: nowrap }
+.weather { width: 34px; height: 34px; flex-shrink: 0; filter: drop-shadow(0 3px 4px #07112466) }
+.wind { gap: 6px; font-weight: 650; font-size: 15px; line-height: 1.25 }
+.wind span span { color: #bbcbe1; font-weight: 480; font-size: 13px }
+.wind svg { color: #91ceff; width: 17px; height: 17px }
+.wind + small { padding-left: 23px }
+.breeze small + small { color: #ffc098 }
+.missing { color: var(--muted); font-size: 12px; font-weight: 450 }
+.other .temp { justify-content: start; font-size: 15px; gap: 6px }
+.other .temp b { min-width: 0 }
+.limits .reading strong { font-size: 14px; color: var(--accent) }
+.limits .reading strong:has(.missing) { color: var(--muted) }
+.legacy .moment strong { font-size: 14px }
+.loading td > .missing { display: block; border-radius: 5px; background: #233046; color: transparent; width: 70%; margin: auto }
+@media (min-width: 971px) {
+  .compact tbody tr { height: 43px }
+  .compact thead th { height: 55px }
+  .compact td, .compact th { padding-block: 4px }
+  .compact .reading, .compact .wind { gap: 6px }
+  .compact .weather { width: 25px; height: 25px }
+  .compact .reading small, .compact td small { margin-top: 0; font-size: 11px }
+  .compact .reading strong, .compact .temp, .compact .wind { font-size: 14px }
+  .compact .reading .saved { font-size: 10px }
+  .compact .breeze { white-space: normal }
+  .compact tbody th a { font-size: 13px }
+}
+@media (min-width: 971px) and (max-width: 1220px) {
+  th, td { padding-inline: 5px }
+  .place { width: 18%; padding-left: 8px }
+  .expand { width: 24px }
+  thead .place { padding-left: 29px }
+  .range { width: 9.5% }
+  .breeze { width: 10% }
+  .other { width: 14.5%; padding-left: 9px }
+  .reading { gap: 5px }
+  .weather { width: 27px; height: 27px }
+  .altitude { display: block; margin: 3px 0 0 }
+  tbody th a { font-size: 13.5px }
+  .reading strong, .temp { font-size: 14px }
+  .temp { gap: 4px }
+  .range .range-line { width: 12px }
+  thead th { font-size: 14px }
+  thead small, .reading small, td small { font-size: 11px }
+  thead .moment { padding-left: 9px }
+  .wind { font-size: 14px; gap: 4px }
+  .wind svg { width: 15px }
+  .wind + small { padding-left: 19px }
+  .wind span span { font-size: 12px }
+}
+@media (max-width: 970px) {
+  .forecasts { background: none; border: 0; border-radius: 0; box-shadow: none }
+  table, tbody { display: block }
+  thead { clip-path: inset(50%); position: absolute; width: 1px; height: 1px; overflow: hidden }
+  tbody { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(345px,100%),1fr)); gap: 14px }
+  table tbody tr, table tbody tr:nth-child(even) {
+    --pad: 14px;
+    background: var(--surface); display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); height: auto;
+    padding: 0 var(--pad); border-radius: 15px; border: 1px solid var(--edge);
+  }
+  tbody tr + tr > * { border: 0 }
+  tbody tr .place, .range, .breeze, .other { width: auto; padding: 0 }
+  .place, .range { display: flex; align-items: center; min-height: 50px }
+  .place { grid-column: span 3 }
+  .expand { width: 26px; margin-left: -7px }
+  table tbody tr:has(+ .details) { grid-column: 1/-1; border-radius: 15px 15px 0 0; background: #172941 }
+  table tbody tr.details {
+    grid-column: 1/-1; margin-top: -14px; display: block; padding: 0;
+    border-radius: 0 0 15px 15px; overflow: hidden;
+  }
+  .details td { display: block }
+  .detail-content { display: block; padding: 12px }
+  .detail-content svg { display: block; width: 100%; height: 115px; margin-bottom: 5px }
+  .metric { grid-template-columns: repeat(4,1fr); font-size: 12px; gap: 5px }
+  .metric span:first-child { grid-column: span 4; text-align: center; font-size: 11px }
+  .metric:first-child span:first-child { display: none }
+  .range { justify-content: flex-end; grid-column: 4 }
+  .range .range-line { width: 16px }
+  .range .temp { gap: 5px; font-size: 14px }
+  tbody th a { font-size: 16px }
+  .moment { padding: 12px 2px; text-align: center; border-top: 1px solid var(--edge) }
+  .moment::before { content: attr(data-label); display: block; color: var(--accent); font-weight: 660; font-size: 12px }
+  .moment .reading { flex-direction: column; gap: 3px; margin-top: 4px }
+  .moment .reading strong { font-size: 16px }
+  .reading small { font-size: 11px; line-height: 1.2 }
+  .reading .saved { white-space: normal; font-size: 10px }
+  .moment .missing { display: inline-block; line-height: 1.15; font-size: 11px }
+  .other, .breeze {
+    grid-column: span 2; border: 0; border-top: 1px solid var(--edge); min-height: 54px;
+    padding-block: 10px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+  }
+  .wind { font-size: 14px; gap: 4px }
+  .wind span span { font-size: 12px }
+  .wind + small { padding: 0; margin: 0; font-size: 11px }
+  .breeze small + small { margin: 0; width: 100% }
+  tbody td.other { background: none; justify-content: end; gap: 8px }
+  .other::before { content: attr(data-label); font-size: 11px; color: var(--muted) }
+  .other .reading { gap: 5px }
+  .other .reading small { margin-top: 0 }
+  .other .weather { width: 24px; height: 24px }
+  .other .temp { font-size: 13px }
+  .limits .place, .limits .other { grid-column: 1/-1 }
+  .limits .moment .reading strong { font-size: 12px }
+  .limits .other, .limits .other .reading > div { display: flex; align-items: center; justify-content: start; gap: 10px }
+  .legacy .moment { grid-column: span 2 }
+  .legacy .moment .reading strong { font-size: 13px }
+  .compact tbody { gap: 8px }
+  .compact tbody tr.details { margin-top: -8px }
+  .compact .place, .compact .range, .compact .other, .compact .breeze { min-height: 38px; padding-block: 5px }
+  .compact .moment { padding-block: 6px }
+  .compact .moment .weather { width: 23px; height: 23px }
+  .compact .moment .reading { margin-top: 3px; gap: 0 }
+  .compact .moment .reading strong { font-size: 13px }
+  .compact .moment .reading small { font-size: 10px; margin-top: 1px }
+}
+@media (max-width: 380px) {
+  table tbody tr, table tbody tr:nth-child(even) { --pad: 10px }
+  .moment .reading small { font-size: 10px }
+  .altitude { font-size: 10px; margin-left: 2px }
+  tbody th a { font-size: 14px }
+  .other::before { font-size: 10px }
+  .other .weather { display: none }
+  .range .temp { font-size: 13px }
+}
