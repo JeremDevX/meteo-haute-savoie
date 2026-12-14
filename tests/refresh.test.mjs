@@ -160,3 +160,10 @@ test('interrompt le suivi sans publier de faux succès ni relancer la collecte',
   assert.ok(await page.isEnabled('#refresh'));
   assert.equal(state.posts.length, 1);
 });
+
+test('la politique du site autorise aussi le stockage des cartes vers lequel data.gouv.fr redirige', async t => {
+  const { page } = await openSite(t);
+  const target = 'https://meteofrance.s3.sbg.io.cloud.ovh.net/data/vigilance/metropole/CDP_CARTE_EXTERNE.json';
+  // Le 404 simulé prouve que le navigateur a laissé partir la requête.
+  assert.equal(await page.evaluate(async url => (await fetch(url)).status, target), 404);
+});
