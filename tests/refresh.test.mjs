@@ -41,11 +41,12 @@ async function openSite(t, viewport) {
     const auth = req.headers().authorization;
     if (url.includes(token) || (auth && !url.startsWith(api))) errors.push('Fuite du jeton');
     if (req.method() === 'POST') state.posts.push(req);
-    if (url.startsWith(api + 'workflows/pages.yml/dispatches')) {
+    if (url === api + 'workflows/pages.yml/dispatches') {
       return route.fulfill({ status: state.status, json: { workflow_run_id: 12 } });
     }
-    if (url.startsWith(api + 'runs/12')) {
-      return route.fulfill({ json: { id: 12, status: 'completed', conclusion: state.conclusion } });
+    if (url === api + 'runs/12' && req.method() === 'GET') {
+      const status = state.conclusion ? 'completed' : 'in_progress';
+      return route.fulfill({ json: { id: 12, status, conclusion: state.conclusion } });
     }
     if (url.startsWith(site)) {
       const file = url.slice(site.length).split('?')[0] || 'index.html';
@@ -107,9 +108,10 @@ test('attend la publication exacte, réutilise le jeton en mémoire et permet de
   await page.clock.fastForward(6000);
   await page.getByText(/Nouveau bulletin publié/).waitFor();
   assert.match(await page.innerText('#checked'), /11:15:00/);
-  const autoRead = page.waitForResponse(r => r.url().startsWith(site + 'bulletin.json'));
-  await page.clock.fastForward(31 * 60_000);
-  await autoRead;
+  await Promise.all([
+    page.waitForResponse(r => r.url().startsWith(site + 'bulletin.json')),
+    page.clock.fastForward(31 * 60_000),
+  ]);
   await page.locator('#copy:enabled').waitFor();
   assert.equal(state.posts.length, 1);
 
@@ -134,5 +136,20 @@ test('un refus GitHub réactive le bouton et ne conserve pas le jeton', async t 
   assert.equal(await page.inputValue('#github-token'), '');
   await page.click('#refresh');
   await page.locator('#refresh-dialog[open]').waitFor();
+  assert.equal(state.posts.length, 1);
+});
+
+test('interrompt le suivi sans publier de faux succès ni relancer la collecte', async t => {
+  const { page, state } = await openSite(t);
+  state.conclusion = null;
+  const [pending] = await Promise.all([
+    page.waitForResponse(api + 'runs/12'),
+    authorize(page),
+  ]);
+  await pending.finished();
+  await page.getByText('Collecte en cours…').waitFor();
+  await page.clock.fastForward(23 * 60_000);
+  await page.getByText(/Suivi interrompu/).waitFor();
+  assert.ok(await page.isEnabled('#refresh'));
   assert.equal(state.posts.length, 1);
 });

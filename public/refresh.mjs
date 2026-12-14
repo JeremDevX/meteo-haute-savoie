@@ -45,6 +45,9 @@ export function enableRefresh({ refresh, loadForecast, latest }) {
       redirect: 'error', referrerPolicy: 'no-referrer', credentials: 'omit', cache: 'no-store',
       signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]),
     });
+    // L’API peut ne pas encore voir l’exécution qui vient d’être créée.
+    // Seules les lectures sont réessayées. Répéter le POST lancerait une deuxième collecte.
+    if (!body && (response.status === 404 || response.status >= 500)) return null;
     if ([401, 403, 404].includes(response.status)) {
       authorize('');
       if (response.status === 401) throw new Feedback('Jeton refusé par GitHub. Vérifiez sa validité.');
@@ -65,10 +68,13 @@ export function enableRefresh({ refresh, loadForecast, latest }) {
     link.hidden = false;
     report('Collecte en cours…');
     const deadline = Date.now() + 22 * 60000;
+    let missing = 0;
     while (true) {
       if (Date.now() >= deadline) throw new Feedback('Suivi interrompu après 22 minutes. Vérifiez la collecte sur GitHub.');
       const state = await github('runs/' + id, signal);
-      if (state.status === 'completed') {
+      missing = state ? 0 : missing + 1;
+      if (missing > 3) throw new Feedback('Suivi de la collecte indisponible. Consultez GitHub Actions.');
+      if (state?.status === 'completed') {
         if (state.conclusion !== 'success') throw new Feedback('La collecte a échoué ou a été annulée. Consultez le suivi sur GitHub.');
         break;
       }
@@ -104,6 +110,7 @@ export function enableRefresh({ refresh, loadForecast, latest }) {
       const previous = latest()?.checkedAt;
       report('Lecture du bulletin…');
       const bulletin = await refresh();
+      controller.signal.throwIfAborted();
       if (!bulletin) throw new Feedback('Aucun bulletin récent disponible.');
       const result = previous === bulletin.checkedAt ? 'Le bulletin est inchangé.' : 'Bulletin mis à jour.';
       report(result + ' Consultation à ' + time(Date.now()) + '.', 'success');

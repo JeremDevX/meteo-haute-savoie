@@ -37,12 +37,12 @@
     <button id="reread" type="button" autofocus>Relire le bulletin</button>
     <form method="dialog" autocomplete="off">
       <label for="github-token">Nouvelle collecte Météo-France</label>
-      <p id="token-help">Pour lancer GitHub Actions, utilisez un jeton à durée limitée avec le droit d’écriture sur Actions pour le seul dépôt <strong>JeremDevX/meteo-haute-savoie</strong>.</p>
+      <p id="token-help">Utilisez un <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">jeton GitHub à permissions fines</a> de courte durée. Accordez l’écriture sur Actions uniquement pour <strong>JeremDevX/meteo-haute-savoie</strong>.</p>
       <input id="github-token" type="password" autocomplete="off" placeholder="Jeton GitHub" required
         aria-label="Jeton GitHub" aria-describedby="token-help token-policy" autocapitalize="none" spellcheck="false">
       <p id="token-policy">Seul GitHub reçoit le jeton. L’onglet le garde en mémoire. Vous pouvez l’effacer à tout moment ou quitter la page.</p>
       <button id="dispatch" type="submit">Lancer la collecte</button>
-      <a target="_blank" rel="noopener noreferrer" href="https://github.com/JeremDevX/meteo-haute-savoie/actions/workflows/pages.yml">Ouvrir GitHub Actions ↗</a>
+      <a target="_blank" rel="noopener noreferrer" href="https://github.com/JeremDevX/meteo-haute-savoie/actions/workflows/pages.yml">Ouvrir GitHub Actions</a>
     </form>
   </dialog>
   <main>
@@ -73,7 +73,7 @@
       <noscript>Activez JavaScript pour consulter les prévisions et la vigilance.</noscript>
       <div id="refresh-report" hidden>
         <span id="refresh-status" role="status"></span>
-        <a id="run-link" target="_blank" rel="noopener noreferrer" hidden>Suivre sur GitHub ↗</a>
+        <a id="run-link" target="_blank" rel="noopener noreferrer" hidden>Suivre sur GitHub</a>
         <button id="forget-token" type="button" hidden>Oublier le jeton</button>
       </div>
       <p class="notice" role="alert" id="notice" hidden></p>
