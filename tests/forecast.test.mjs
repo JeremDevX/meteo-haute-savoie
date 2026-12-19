@@ -26,6 +26,12 @@ test('le rendu du matin prime et la limite pluie-neige est associée au bon cré
   assert.equal(day.wind.direction, 'SSO');
 });
 
+test('le vent lu sur la page reste en points cardinaux sans synthèse structurée', () => {
+  const date = '2026-12-14';
+  const [day] = completeDays([{ date, wind: { direction: '180' } }], null, null, date + 'T09:00Z');
+  assert.equal(day.wind.direction, 'S');
+});
+
 test('sans limite ni risque explicites, ne jamais substituer l’isotherme zéro ou une probabilité inventée', () => {
   const date = '2026-12-14';
   const source = { properties: { forecast: [

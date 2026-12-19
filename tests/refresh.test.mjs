@@ -81,7 +81,10 @@ function hourlyBulletin() {
 }
 
 test('créneaux, jour sélectionné, détail au clavier, limites et copie sur mobile', async t => {
-  const { page, state } = await openSite(t, { width: 375, height: 812 }, hourlyBulletin());
+  const data = hourlyBulletin();
+  data.rows.find(row => row.name === 'Avoriaz').altitude = 1806;
+  const { page, state } = await openSite(t, { width: 375, height: 812 }, data);
+  assert.match(await page.innerText('.altitude'), /1\s806 m/);
   assert.equal(await page.locator('.forecast').count(), 15);
   assert.equal(await page.locator('tbody .moment').count(), 60);
   assert.equal(await page.isHidden('#notice'), true);
@@ -100,6 +103,7 @@ test('créneaux, jour sélectionné, détail au clavier, limites et copie sur mo
   });
   await page.click('#copy');
   const text = await page.evaluate(() => window.copied);
+  assert.match(text, /Avoriaz 1806 m/);
   assert.match(text, /Demain · lundi 2 février 2026/);
   assert.match(text, /07 h 0° Neige .*10 h 3° Averses .*16 h 6° Nuageux .*20 h -1° Ciel clair/);
   await page.click('nav a[href="#pluie-neige"]');

@@ -22,7 +22,7 @@ async function getPrevious() {
   return null;
 }
 
-async function load(page, place, dates, previous) {
+async function readForecast(page, place, dates) {
   // Les deux réponses sont déjà chargées par les onglets Jours et Heures.
   const summaries = [];
   const hourly = [];
@@ -40,16 +40,27 @@ async function load(page, place, dates, previous) {
     const settings = window.drupalSettings;
     return (settings?.mf_atmogramme_v3_default || settings?.mf_atmogramme_v3_montagne)?.poi?.id;
   });
-  const days = place.altitude ? await readStation(page, place, dates) : await readTown(page, dates);
+  if (place.stationId) return readStation(page, place, dates, { id, summaries, hourly });
+  const days = await readTown(page, dates);
   const now = Date.now();
-  const source = selectSource(await Promise.all(summaries), id, place.altitude, now);
-  const details = selectSource(await Promise.all(hourly), id, place.altitude, now);
+  const source = selectSource(await Promise.all(summaries), id, null, now);
+  const details = selectSource(await Promise.all(hourly), id, null, now);
   if (summaries.length && !source) throw new Error('Édition Météo-France invalide ou hors délai');
-  const checkedAt = new Date(now).toISOString();
-  completeDays(days, source, previous, checkedAt, details);
-  if (!days.some(day => day.min != null || day.max != null || day.sky)) throw new Error('Prévision vide');
-  console.log(place.name, days[0].min, days[0].max, days[1].sky, source?.update_time || 'DOM seul');
-  return { name: place.name, checkedAt, issuedAt: source?.update_time, days };
+  return { days, source, details };
+}
+
+async function load(page, place, dates, previous) {
+  const { days, source, details, altitude } = await readForecast(page, place, dates);
+  const checkedAt = new Date().toISOString();
+  // Ne pas rattacher les anciens créneaux à une altitude différente.
+  const prior = previous?.altitude === altitude ? previous : null;
+  completeDays(days, source, prior, checkedAt, details);
+  const available = days.some(day => day.min != null || day.max != null || day.sky
+    || Object.values(day.hours).some(item => item?.sky && !item.savedAt));
+  if (!available) throw new Error('Prévision vide');
+  const issuedAt = source?.update_time;
+  console.log(place.name, altitude ?? '', days[0].min, days[0].max, days[1].sky, issuedAt || 'DOM seul');
+  return { name: place.name, altitude, checkedAt, issuedAt, days };
 }
 
 async function visit(browser, place, dates, previous) {

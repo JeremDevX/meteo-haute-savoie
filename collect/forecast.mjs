@@ -3,12 +3,12 @@ import { datesFrom, hours } from '../public/places.mjs';
 const periods = { morning: 'matin', afternoon: 'après-midi' };
 const localHour = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', timeZone: 'Europe/Paris' });
 
-// À Avoriaz, la page demande aussi les prévisions du sommet à 2 460 m.
+// À Avoriaz, la page demande aussi les prévisions du sommet, avec un autre identifiant.
 export function selectSource(replies, id, altitude, now) {
   if (!id) return null;
   return replies.find(item => {
     const data = item?.properties;
-    if (data?.insee !== id || (altitude && Number(data.altitude) !== altitude)) return false;
+    if (data?.insee !== id || (altitude != null && Number(data.altitude) !== altitude)) return false;
     const age = now - Date.parse(item.update_time);
     return age >= -300000 && age <= 12 * 3600000 && Array.isArray(data.forecast);
   }) ?? null;
@@ -40,6 +40,21 @@ function windDirection(direction, official) {
 // Météo-France fournit les vitesses en m/s, affichées par pas de 5 km/h.
 function speed(value) {
   return Number.isFinite(value) && value >= 0 ? Math.round(value * 3.6 / 5) * 5 : null;
+}
+
+// Utiliser les champs de la même fiche si le graphique n'a pas rendu la journée.
+function completeSummary(day, daily) {
+  if (!daily) {
+    if (day.wind) day.wind.direction = windDirection(day.wind.direction);
+    return;
+  }
+  if (Number.isFinite(daily.T_min)) day.min ??= Math.round(daily.T_min);
+  if (Number.isFinite(daily.T_max)) day.max ??= Math.round(daily.T_max);
+  if (typeof daily.daily_weather_description === 'string') day.sky ||= daily.daily_weather_description;
+  const wind = day.wind ??= {};
+  wind.speed ??= speed(daily.daily_wind_speed);
+  wind.gust ??= speed(daily.daily_wind_speed_gust) || null;
+  wind.direction = windDirection(wind.direction ?? String(daily.daily_wind_direction ?? ''), daily.daily_wind_icon);
 }
 
 function readHour(entry) {
@@ -88,7 +103,7 @@ export function completeDays(days, source, previous, checkedAt, hourly) {
   const prior = previous?.days?.find(day => day.date === today);
   for (const day of days) {
     const daily = daily_forecast.find(item => datesFrom(item.time)[0] === day.date);
-    if (day.wind) day.wind.direction = windDirection(day.wind.direction, daily?.daily_wind_icon);
+    completeSummary(day, daily);
     day.hours = {};
     for (const hour of hours) {
       const elapsed = day.date === today && hour <= current;

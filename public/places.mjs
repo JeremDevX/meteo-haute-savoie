@@ -6,13 +6,13 @@ export const dayNames = ['Aujourd’hui', 'Demain'];
 const town = (name, path) => ({
   name, url: 'https://meteofrance.com/previsions-meteo-france/' + path,
 });
-const station = (name, path, altitude) => ({
-  name, url: 'https://meteofrance.com/meteo-montagne/' + path, altitude,
+const station = (name, path) => ({
+  name, url: 'https://meteofrance.com/meteo-montagne/' + path, stationId: path.split('/').pop(),
 });
 
 export const places = [
   town('Les Gets', 'les-gets/74260'),
-  station('Avoriaz', 'avoriaz/741911', 1800),
+  station('Avoriaz', 'avoriaz/741911'),
   town('Morzine', 'morzine/74110'),
   town('Cluses', 'cluses/74300'),
   town('Thyez', 'thyez/74300'),
@@ -24,8 +24,8 @@ export const places = [
   town('Taninges', 'taninges/74440'),
   town('Saint-Sigismond', 'saint-sigismond/74300'),
   town('Châtillon-sur-Cluses', 'chatillon-sur-cluses/74300'),
-  station('Les Carroz', 'les-carroz-d-araches/740142', 1140),
-  station('Praz de Lys', 'praz-de-lys-sommand/741831', 1500),
+  station('Les Carroz', 'les-carroz-d-araches/740142'),
+  station('Praz de Lys', 'praz-de-lys-sommand/741831'),
 ];
 
 export const paris = (date, options) => new Date(date).toLocaleString('fr-FR', {

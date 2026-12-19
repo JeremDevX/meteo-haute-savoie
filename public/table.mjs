@@ -13,7 +13,8 @@ export function tableRows(data, dates) {
   return places.map(place => {
     const row = data?.rows.find(r => r.name === place.name);
     const days = dates.slice(0, 2).map(date => row?.days?.find(day => day.date === date));
-    return { ...place, days, checkedAt: row?.checkedAt, issuedAt: row?.issuedAt };
+    const altitude = place.stationId && Number.isInteger(row?.altitude) ? row.altitude : null;
+    return { ...place, altitude, days, checkedAt: row?.checkedAt, issuedAt: row?.issuedAt };
   });
 }
 
